@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { adminApi, qk } from "../../api/endpoints";
-import { Card, PageTitle } from "../../components/ui";
+import { Card, ErrorNote, PageTitle } from "../../components/ui";
 
 export default function Overview() {
   const drafts = useQuery({
@@ -16,14 +16,18 @@ export default function Overview() {
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <p className="text-sm text-muted">Nháp chờ duyệt</p>
-          <p className="text-4xl font-semibold">{drafts.data ? drafts.data.length : "…"}</p>
+          <p className="text-4xl font-semibold">
+            {drafts.isPending ? "…" : drafts.data ? drafts.data.length : "—"}
+          </p>
+          <ErrorNote error={drafts.error} />
           <Link to="/admin/drafts" className="text-accent underline">
             Mở hàng đợi duyệt
           </Link>
         </Card>
         <Card>
           <p className="text-sm text-muted">Job sinh nội dung đang chạy</p>
-          <p className="text-4xl font-semibold">{active ?? "…"}</p>
+          <p className="text-4xl font-semibold">{jobs.isPending ? "…" : (active ?? "—")}</p>
+          <ErrorNote error={jobs.error} />
           <Link to="/admin/sources" className="text-accent underline">
             Nguồn và job
           </Link>

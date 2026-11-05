@@ -5,6 +5,7 @@ import type { Source } from "../../api/types";
 import { Button, Card, ErrorNote, Field, PageTitle, inputClass } from "../../components/ui";
 import { LEVELS, type Level } from "../../lib/levels";
 import { jobRefetchInterval, jobStatusText, jobsRefetchInterval } from "../../lib/jobs";
+import { parseWhole } from "../../lib/numbers";
 
 /** What the job form needs from a source. `preview` only exists right after creation. */
 interface PickedSource {
@@ -113,8 +114,13 @@ function JobForm({ source, onCreated }: { source: PickedSource; onCreated: (jobI
     expert: "0",
   });
 
-  const levels = LEVELS.map((level) => ({ level, count: Number(counts[level]) })).filter(
-    (row) => Number.isInteger(row.count) && row.count > 0,
+  const parsed = LEVELS.map((level) => ({
+    level,
+    count: counts[level].trim() === "" ? 0 : parseWhole(counts[level]),
+  }));
+  const invalidCount = parsed.some((row) => row.count === null);
+  const levels = parsed.flatMap((row) =>
+    row.count !== null && row.count > 0 ? [{ level: row.level, count: row.count }] : [],
   );
   const total = levels.reduce((sum, row) => sum + row.count, 0);
 
@@ -181,8 +187,11 @@ function JobForm({ source, onCreated }: { source: PickedSource; onCreated: (jobI
       <p className="text-sm text-muted">
         Tổng {total} item (tối đa 50 mỗi job). Kết quả vào hàng đợi nháp.
       </p>
+      {invalidCount ? (
+        <p className="text-sm text-danger">Số lượng phải là số nguyên không âm.</p>
+      ) : null}
       <Button
-        disabled={!topicId || total === 0 || total > 50 || create.isPending}
+        disabled={!topicId || invalidCount || total === 0 || total > 50 || create.isPending}
         onClick={() => create.mutate()}
       >
         Tạo job

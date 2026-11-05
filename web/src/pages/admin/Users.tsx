@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { adminApi, qk } from "../../api/endpoints";
 import type { AdminUser } from "../../api/types";
+import { parseCount } from "../../lib/numbers";
 import {
   Button,
   Card,
@@ -16,6 +17,7 @@ function UserRow({ user }: { user: AdminUser }) {
   const client = useQueryClient();
   const [password, setPassword] = useState("");
   const [limit, setLimit] = useState(String(user.daily_new_limit));
+  const parsedLimit = parseCount(limit, 200);
   const patch = useMutation({
     mutationFn: (body: Parameters<typeof adminApi.patchUser>[1]) =>
       adminApi.patchUser(user.id, body),
@@ -33,6 +35,7 @@ function UserRow({ user }: { user: AdminUser }) {
         <div className="flex gap-1">
           <input
             aria-label={`Số thẻ mới mỗi ngày của ${user.username}`}
+            aria-invalid={parsedLimit === null}
             className={`${inputClass} w-20`}
             inputMode="numeric"
             value={limit}
@@ -41,11 +44,15 @@ function UserRow({ user }: { user: AdminUser }) {
           <Button
             variant="secondary"
             className="min-h-11"
-            onClick={() => patch.mutate({ daily_new_limit: Number(limit) })}
+            disabled={parsedLimit === null}
+            onClick={() => parsedLimit !== null && patch.mutate({ daily_new_limit: parsedLimit })}
           >
             Lưu
           </Button>
         </div>
+        {parsedLimit === null ? (
+          <p className="text-xs text-danger">Số nguyên 0-200.</p>
+        ) : null}
       </td>
       <td className="p-2">
         <div className="flex gap-1">
