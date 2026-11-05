@@ -18,6 +18,8 @@ const AdminLayout = lazy(() => import("./components/AdminLayout"));
 const Overview = lazy(() => import("./pages/admin/Overview"));
 const AdminTopics = lazy(() => import("./pages/admin/Topics"));
 const AdminUsers = lazy(() => import("./pages/admin/Users"));
+const AdminItems = lazy(() => import("./pages/admin/Items"));
+const AdminDrafts = lazy(() => import("./pages/admin/Drafts"));
 
 const page = (element: ReactNode) => <Suspense fallback={<Spinner />}>{element}</Suspense>;
 
@@ -34,6 +36,8 @@ const adminRoutes: RouteObject[] = [
   { path: "/admin", element: page(<Overview />) },
   { path: "/admin/topics", element: page(<AdminTopics />) },
   { path: "/admin/users", element: page(<AdminUsers />) },
+  { path: "/admin/items", element: page(<AdminItems />) },
+  { path: "/admin/drafts", element: page(<AdminDrafts />) },
 ];
 
 function NotFound() {
