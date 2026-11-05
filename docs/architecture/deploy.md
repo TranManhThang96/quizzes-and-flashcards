@@ -157,3 +157,50 @@ Khôi phục đè lên database đang chạy **chưa** được kiểm chứng. 
 ```bash
 cd backend && uv run python -m scripts.export_openapi
 ```
+
+## Giao diện web (container `web`)
+
+`web` là image hai tầng: `node:24.22.2-alpine` cài phụ thuộc và chạy `vite build`, rồi `nginx:1.29.8-alpine` chỉ phục vụ file tĩnh. Cổng publish là `127.0.0.1:8080`; nginx trên host là cửa công khai duy nhất.
+
+```bash
+cd deploy
+docker compose build web
+docker compose up -d web
+docker compose ps web          # healthy
+curl -sI http://127.0.0.1:8080/ | grep -i cache-control   # no-cache
+```
+
+Chính sách cache nằm ở `web/nginx.conf` và được nhắc lại ở `deploy/nginx/quizz-api.conf` (kèm `proxy_hide_header` để mỗi response chỉ có một `Cache-Control`):
+
+| Đường dẫn | `Cache-Control` |
+|---|---|
+| `/`, mọi route phía client, `/index.html` | `no-cache` |
+| `/sw.js`, `/manifest.webmanifest` | `no-cache` |
+| `/assets/*` (tên có băm) | `public, max-age=31536000, immutable` |
+| `/icons/*` | `public, max-age=86400` |
+
+`web` không giữ bí mật nào và không nhận biến môi trường, nên image build ra không phụ thuộc `deploy/.env`. Thêm container này nghĩa là mạng compose có thêm một peer: `FORWARDED_ALLOW_IPS` của `api` (do plan 3 đặt, bắt buộc và trỏ tới gateway của bridge) phải giữ nguyên, không được để `*`, vì container bất kỳ trên cùng mạng sẽ giả được IP client dùng cho khóa đăng nhập.
+
+Cập nhật giao diện: `docker compose build web && docker compose up -d web`. Người dùng đang mở app sẽ thấy thông báo "Có bản mới của ứng dụng" và bấm Tải lại; không cần xóa cache thủ công.
+
+Phần `/api/` trong `deploy/nginx/quizz-api.conf` đã có `client_max_body_size 25m` và `proxy_read_timeout 120s` từ plan 1, đủ cho PDF tối đa 20 MB và cả phần multipart; đã thử: gửi 30 MB bị `413`, gửi 5 MB đi qua nginx tới API.
+
+### Smoke test bằng Playwright
+
+Playwright chạy trên một origin duy nhất phục vụ cả SPA lẫn `/api` (vì API chặn request ghi có `Origin` khác `QUIZZ_APP_ORIGIN`). Trong compose không có nginx của host, nên `deploy/smoke/edge.sh` dựng một nginx đứng thay ở `127.0.0.1:8088`, dùng chính file cấu hình `deploy/nginx/quizz-api.conf`.
+
+```bash
+cd deploy
+cp .env.example .env        # nếu chưa có; điền POSTGRES_PASSWORD và FORWARDED_ALLOW_IPS
+# Đặt QUIZZ_APP_ORIGIN=http://127.0.0.1:8088 và QUIZZ_COOKIE_SECURE=false cho stack smoke.
+docker compose build && docker compose up -d db
+docker compose run --rm api alembic upgrade head
+docker compose up -d api worker web
+docker compose exec api python -m app.cli create-admin --username <tên>
+cd ..
+E2E_ADMIN_USER=<tên> E2E_ADMIN_PASSWORD=<mật khẩu> deploy/smoke/run-e2e.sh
+```
+
+`run-e2e.sh` dựng edge, chạy `npx playwright test`, rồi dọn edge. Edge dùng zone `quizz_login` tốc độ `600r/m` thay cho `10r/m` của production, vì một lượt test đăng nhập nhiều lần; giới hạn thật vẫn nằm ở `deploy/nginx/quizz-limit.conf`.
+
+Lưu ý: mỗi lượt chạy tạo dữ liệu mới (`e2e-*`, chủ đề `E2E ...`, item, đề) trong database của stack. Chỉ chạy trên stack dựng riêng (`docker compose down -v` sau khi xong), đừng chạy trên dữ liệu thật. Bước sai mật khẩu trong `auth.spec.ts` tính là một lần đăng nhập sai cho IP `127.0.0.1`; chạy lại hơn 5 lượt trong 15 phút sẽ khóa đăng nhập, mở lại bằng lệnh ở mục "Mở khóa đăng nhập" phía trên.

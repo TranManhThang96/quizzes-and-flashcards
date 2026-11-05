@@ -51,5 +51,17 @@ services:
       QUIZZ_LLM_API_KEY: ${QUIZZ_LLM_API_KEY:?set QUIZZ_LLM_API_KEY in deploy/.env}
       QUIZZ_LLM_MODEL: ${QUIZZ_LLM_MODEL:?set QUIZZ_LLM_MODEL in deploy/.env}
 
+  web:
+    build: ../web
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/index.html"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    ports:
+      # Loopback only: the host nginx is the single public entry point.
+      - "127.0.0.1:8080:80"
+
 volumes:
   pgdata:
