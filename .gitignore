@@ -12,3 +12,5 @@ __pycache__/
 # web (added by the frontend plan)
 node_modules/
 web/dist/
+web/test-results/
+web/playwright-report/
