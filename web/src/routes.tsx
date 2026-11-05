@@ -1,0 +1,36 @@
+import { lazy, Suspense, type ReactNode } from "react";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
+import { RequireAuth } from "./auth/guards";
+import { Spinner } from "./components/ui";
+
+// Each screen and each layout is its own lazy chunk, so the user area never
+// downloads admin code. The guards stay static: they are tiny and run first.
+const Login = lazy(() => import("./pages/Login"));
+const UserLayout = lazy(() => import("./components/UserLayout"));
+const Today = lazy(() => import("./pages/user/Today"));
+
+const page = (element: ReactNode) => <Suspense fallback={<Spinner />}>{element}</Suspense>;
+
+const userRoutes: RouteObject[] = [
+  { path: "/", element: page(<Today />) },
+];
+
+function NotFound() {
+  return (
+    <main className="grid min-h-dvh place-content-center gap-2 p-6 text-center">
+      <h1 className="font-display text-2xl font-semibold">Không tìm thấy trang</h1>
+      <a href="/" className="text-accent underline">
+        Về trang chủ
+      </a>
+    </main>
+  );
+}
+
+export const router = createBrowserRouter([
+  { path: "/login", element: page(<Login />) },
+  {
+    element: <RequireAuth />,
+    children: [{ element: page(<UserLayout />), children: userRoutes }],
+  },
+  { path: "*", element: page(<NotFound />) },
+]);
