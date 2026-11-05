@@ -22,6 +22,7 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 
 - [Triển khai](architecture/deploy.md)
 - [Giao diện web](architecture/frontend.md)
+- [Hướng dẫn chạy local](huong-dan-chay-local.md)
 - [Pipeline nội dung AI](architecture/ai-pipeline.md)
 - [SRS](architecture/srs.md)
 - [Design spec](specs/2026-11-02-quizzes-and-flashcards-design.md)
