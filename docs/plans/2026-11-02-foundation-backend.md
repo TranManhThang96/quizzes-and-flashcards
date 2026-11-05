@@ -10,20 +10,24 @@
 
 **Spec:** `docs/specs/2026-11-02-quizzes-and-flashcards-design.md` (mục 4, 5, 10, 12 và các bảng `users`, `sessions`, `login_attempts` của mục 6).
 
+**Trạng thái:** Hoàn thành ngày 2026-11-03. Năm task xong trên nhánh `feat/foundation`, commit `b2d2a22..d29739c`; plan và spec được commit ở `5207635`, hiện trên `master`. Kiểm chứng lại khi đóng plan: `cd backend && uv run pytest -q --no-header -p no:cacheprovider` → `36 passed` trên PostgreSQL 17.11 thật. Việc tiếp theo là plan 2.
+
+Các bước bên dưới giữ nguyên như lúc thực thi. `docs/specs/` và `docs/plans/` đã được commit ở `5207635`; `task.md` chưa từng tồn tại trong repo này.
+
 ## Phạm vi và các plan tiếp theo
 
 Spec gồm nhiều subsystem độc lập. Mỗi plan phải ra phần mềm chạy và test được.
 
-| Plan | Nội dung | Spec |
-|---|---|---|
-| 1 (file này) | Nền tảng backend, đăng nhập, quản lý tài khoản, deploy `db` + `api`, backup, docs | 4, 5, 10, 12 |
-| 2 | Chủ đề, item, SRS, ôn tập, đề kiểm tra | 6, 7, 8 |
-| 3 | Pipeline sinh nội dung bằng AI và container `worker` | 9 |
-| 4 | SPA React, PWA và container `web` | 11 |
+| Plan | Nội dung | Spec | Trạng thái |
+|---|---|---|---|
+| 1 (file này) | Nền tảng backend, đăng nhập, quản lý tài khoản, deploy `db` + `api`, backup, docs | 4, 5, 10, 12 | Xong 2026-11-03 |
+| 2 | Chủ đề, item, SRS, ôn tập, đề kiểm tra | 6, 7, 8 | Đã viết: [plan 2](2026-11-03-topics-items-srs-exams.md) |
+| 3 | Pipeline sinh nội dung bằng AI và container `worker` | 9 | Đã viết: [plan 3](2026-11-03-ai-content-pipeline.md) |
+| 4 | SPA React, PWA và container `web` | 11 | Đã viết: [plan 4](2026-11-03-spa-pwa-frontend.md) |
 
-Plan 2 đến 4 chưa viết. Mỗi plan được viết sau khi plan trước xong, để dùng đúng interface thực tế. Plan này chỉ có hai container (`db`, `api`). `web` và `worker` thuộc plan 3 và 4.
+Ba plan tiếp theo đã có bản kế hoạch; thực thi theo thứ tự 2 → 3 → 4, mỗi plan dựa trên interface thực tế của plan trước. Plan này chỉ có hai container (`db`, `api`); plan 3 thêm `worker`, plan 4 thêm `web`.
 
-Spec mục 5 yêu cầu chuyển `task.md` thành `docs/product/vision.md`. Việc này hoãn lại cho tới khi chủ dự án commit `task.md`, `docs/specs/` và `docs/plans/` (xem Task 1 bước 1). Vì vậy `docs/README.md` trong plan này không link tới các file chưa được theo dõi đó.
+Spec mục 5 yêu cầu chuyển `task.md` thành `docs/product/vision.md`. `docs/specs/` và `docs/plans/` đã được commit ở `5207635`, nhưng `task.md` không có trong repo (chưa từng được commit), nên việc này vẫn treo cho tới khi chủ dự án cung cấp nội dung. `docs/README.md` chỉ liệt kê `architecture/deploy.md`; Task 8 của plan 2 cập nhật mục lục và link `specs/`, `plans/`, `architecture/srs.md`. Thư mục `product/` chưa tồn tại.
 
 ## Global Constraints
 
@@ -89,9 +93,9 @@ Năm điều spec ngầm đòi hỏi nhưng dễ bị bỏ sót, theo thứ tự
   - `app.models.Base`, `User`, `UserSession`, `LoginAttempt`.
   - Test: hằng `TEST_DB_URL`, `ORIGIN`, `BACKEND_DIR` và fixture `settings` trong `tests/conftest.py`.
 
-- [ ] **Bước 1: Tạo nhánh và `.gitignore`**
+- [x] **Bước 1: Tạo nhánh và `.gitignore`**
 
-Repo chưa có commit nào, và `docs/specs/`, `docs/plans/`, `task.md` đang là file chưa theo dõi. Chủ dự án đã nói chưa commit chúng, nên **không** `git add` các file đó. Mọi lệnh `git add` trong plan này liệt kê file cụ thể.
+Lúc thực thi, repo chưa có commit nào và `docs/specs/`, `docs/plans/` đang là file chưa theo dõi. Chủ dự án đã nói chưa commit chúng, nên **không** `git add` các file đó. Mọi lệnh `git add` trong plan này liệt kê file cụ thể. (Các file đó nay đã được commit ở `5207635`.)
 
 Chạy:
 
@@ -120,7 +124,7 @@ node_modules/
 web/dist/
 ```
 
-- [ ] **Bước 2: Tạo `backend/pyproject.toml` và cài phụ thuộc**
+- [x] **Bước 2: Tạo `backend/pyproject.toml` và cài phụ thuộc**
 
 Tạo `backend/pyproject.toml`:
 
@@ -191,7 +195,7 @@ cd backend && uv sync
 
 Kỳ vọng: kết thúc không lỗi, sinh `backend/uv.lock` và `backend/.venv`.
 
-- [ ] **Bước 3: Khởi động Postgres dùng cho test**
+- [x] **Bước 3: Khởi động Postgres dùng cho test**
 
 Dùng tmpfs nên dữ liệu mất khi xóa container. Cổng `55432` chỉ mở trên loopback.
 
@@ -206,7 +210,7 @@ for i in $(seq 1 30); do docker exec quizz-testdb pg_isready -U quizz -d quizz_t
 
 Kỳ vọng: dòng `accepting connections`. Nếu cổng 55432 đã bị chiếm, đổi cổng và đặt `QUIZZ_TEST_DATABASE_URL` cho khớp.
 
-- [ ] **Bước 4: Viết test (chưa có code)**
+- [x] **Bước 4: Viết test (chưa có code)**
 
 Tạo `backend/tests/__init__.py`:
 
@@ -309,7 +313,7 @@ def test_migrations_match_the_models():
     command.check(Config(str(BACKEND_DIR / "alembic.ini")))
 ```
 
-- [ ] **Bước 5: Chạy test, phải fail**
+- [x] **Bước 5: Chạy test, phải fail**
 
 Chạy:
 
@@ -319,7 +323,7 @@ cd backend && uv run pytest -q --no-header -p no:cacheprovider -x
 
 Kỳ vọng: FAIL ngay lúc nạp `conftest.py` với `ModuleNotFoundError: No module named 'app'`.
 
-- [ ] **Bước 6: Viết cấu hình, DB và model**
+- [x] **Bước 6: Viết cấu hình, DB và model**
 
 Tạo `backend/app/__init__.py`:
 
@@ -476,7 +480,7 @@ from app.models.user import LoginAttempt, User, UserSession
 __all__ = ["Base", "LoginAttempt", "User", "UserSession"]
 ```
 
-- [ ] **Bước 7: Tạo Alembic và migration đầu tiên**
+- [x] **Bước 7: Tạo Alembic và migration đầu tiên**
 
 Sinh khung bằng `alembic init`, rồi thay `env.py` (lấy URL từ `QUIZZ_DATABASE_URL`, gắn metadata của app) và thêm migration. Migration dưới đây là đầu ra của `alembic revision --autogenerate` với các model ở bước 6.
 
@@ -628,7 +632,7 @@ def downgrade() -> None:
     # ### end Alembic commands ###
 ```
 
-- [ ] **Bước 8: Chạy test, lint và kiểm tra kiểu, phải pass**
+- [x] **Bước 8: Chạy test, lint và kiểm tra kiểu, phải pass**
 
 Chạy:
 
@@ -642,7 +646,7 @@ uv run pytest -q --no-header -p no:cacheprovider
 
 Kỳ vọng: `All checks passed!`, `Success: no issues found in 6 source files`, `2 passed`.
 
-- [ ] **Bước 9: Kiểm tra tay: chặn chạy test lên DB không phải `_test` (Review Focus 5)**
+- [x] **Bước 9: Kiểm tra tay: chặn chạy test lên DB không phải `_test` (Review Focus 5)**
 
 Chạy:
 
@@ -653,7 +657,7 @@ QUIZZ_TEST_DATABASE_URL="postgresql+psycopg://quizz:test@127.0.0.1:55432/quizz" 
 
 Kỳ vọng: dòng `Refusing to run: test database name must end with '_test', got 'quizz'` và `exit=2`. DB `quizz` không bị đụng tới (container test không có DB này, nên lệnh chỉ chứng minh guard chạy trước khi kết nối).
 
-- [ ] **Bước 10: Thêm pre-commit và chạy**
+- [x] **Bước 10: Thêm pre-commit và chạy**
 
 Tạo `.pre-commit-config.yaml`:
 
@@ -691,7 +695,7 @@ uv run --project backend pre-commit run --all-files
 
 Kỳ vọng: `pre-commit installed at .git/hooks/pre-commit`; ba hook `ruff check`, `ruff format --check`, `mypy` đều `Passed`. Từ đây mỗi `git commit` tự chạy các hook này.
 
-- [ ] **Bước 11: Commit**
+- [x] **Bước 11: Commit**
 
 ```bash
 git commit -m "feat(backend): project scaffold, settings, user models and first migration"
@@ -712,7 +716,7 @@ git commit -m "feat(backend): project scaffold, settings, user models and first 
   - `app.users.normalize_username(value: str) -> str`: cắt khoảng trắng, hạ chữ thường, kiểm `USERNAME_PATTERN`, ném `ValueError(USERNAME_RULE)`. Là chỗ duy nhất áp quy tắc username; CLI, `LoginIn` (Task 3) và `UserCreate` (Task 4) đều gọi nó.
   - Lệnh `python -m app.cli create-admin --username NAME`, mật khẩu lấy từ `QUIZZ_ADMIN_PASSWORD` hoặc hỏi bằng `getpass`.
 
-- [ ] **Bước 1: Viết test CLI**
+- [x] **Bước 1: Viết test CLI**
 
 Tạo `backend/tests/test_cli.py`:
 
@@ -768,7 +772,7 @@ def test_create_admin_rejects_unusable_usernames_and_passwords(monkeypatch, caps
     assert _rows() == []
 ```
 
-- [ ] **Bước 2: Chạy, phải fail**
+- [x] **Bước 2: Chạy, phải fail**
 
 Chạy:
 
@@ -778,7 +782,7 @@ cd backend && uv run pytest -q --no-header -p no:cacheprovider -x tests/test_cli
 
 Kỳ vọng: `ERROR tests/test_cli.py` và `Interrupted: 1 error during collection` (chưa có `app.cli`).
 
-- [ ] **Bước 3: Viết code**
+- [x] **Bước 3: Viết code**
 
 Tạo `backend/app/security.py`:
 
@@ -941,7 +945,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Bước 4: Chạy test, lint, kiểm tra kiểu**
+- [x] **Bước 4: Chạy test, lint, kiểm tra kiểu**
 
 Chạy:
 
@@ -954,7 +958,7 @@ uv run pytest -q --no-header -p no:cacheprovider
 
 Kỳ vọng: `Success: no issues found in 9 source files`, `5 passed`.
 
-- [ ] **Bước 5: Commit**
+- [x] **Bước 5: Commit**
 
 ```bash
 git add backend/app/security.py backend/app/users.py backend/app/cli.py backend/tests/test_cli.py
@@ -978,7 +982,7 @@ git commit -m "feat(backend): password hashing, shared user creation and create-
 
 **Ghi chú:** `test_users_service.py` kiểm tra `create_user` của Task 2 nhưng cần fixture `app`, nên nằm ở task này.
 
-- [ ] **Bước 1: Thay `conftest.py` bằng bản đầy đủ và viết test**
+- [x] **Bước 1: Thay `conftest.py` bằng bản đầy đủ và viết test**
 
 Thay toàn bộ `backend/tests/conftest.py`:
 
@@ -1356,7 +1360,7 @@ async def test_concurrent_creation_of_one_name_yields_exactly_one_user(app):
     assert count == 1
 ```
 
-- [ ] **Bước 2: Chạy, phải fail**
+- [x] **Bước 2: Chạy, phải fail**
 
 Chạy:
 
@@ -1366,7 +1370,7 @@ cd backend && uv run pytest -q --no-header -p no:cacheprovider -x
 
 Kỳ vọng: FAIL lúc nạp `conftest.py` với `ModuleNotFoundError: No module named 'app.main'`.
 
-- [ ] **Bước 3: Viết code**
+- [x] **Bước 3: Viết code**
 
 Lưu ý: `main.py` ở bước này chưa có router admin. Task 4 sẽ thêm.
 
@@ -1655,7 +1659,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 ```
 
-- [ ] **Bước 4: Chạy test, lint, kiểm tra kiểu**
+- [x] **Bước 4: Chạy test, lint, kiểm tra kiểu**
 
 Chạy:
 
@@ -1668,7 +1672,7 @@ uv run pytest -q --no-header -p no:cacheprovider
 
 Kỳ vọng: `Success: no issues found in 13 source files`, `26 passed`.
 
-- [ ] **Bước 5: Commit**
+- [x] **Bước 5: Commit**
 
 ```bash
 git add backend/app/auth backend/app/main.py backend/tests/conftest.py backend/tests/test_app.py backend/tests/test_auth.py backend/tests/test_users_service.py
@@ -1689,7 +1693,7 @@ git commit -m "feat(backend): login, sessions, failed-login lockout, origin guar
   - `POST /api/admin/users` body `{username, password, role}`, trả 201, trả 409 khi trùng. Username được chuẩn hóa bằng `normalize_username` như ở form đăng nhập (`"  Bob2 "` lưu thành `bob2`).
   - `PATCH /api/admin/users/{id}` body có thể chứa `is_active`, `password`, `daily_new_limit` (0 đến 200). Vô hiệu hoặc đổi mật khẩu xóa mọi phiên của user đó, kể cả phiên đang dùng khi admin tự đổi mật khẩu của chính mình (đúng spec mục 10: request trả 200, request kế tiếp 401, phải đăng nhập lại). Admin không tự vô hiệu mình (409).
 
-- [ ] **Bước 1: Viết test**
+- [x] **Bước 1: Viết test**
 
 Tạo `backend/tests/test_admin_users.py`:
 
@@ -1849,7 +1853,7 @@ async def test_two_requests_for_the_same_new_name_give_one_201_and_one_409(
     assert [r["username"] for r in rows].count("bob") == 1
 ```
 
-- [ ] **Bước 2: Chạy, phải fail**
+- [x] **Bước 2: Chạy, phải fail**
 
 Chạy:
 
@@ -1859,7 +1863,7 @@ cd backend && uv run pytest -q --no-header -p no:cacheprovider tests/test_admin_
 
 Kỳ vọng: `10 failed` (route `/api/admin/users` chưa tồn tại).
 
-- [ ] **Bước 3: Viết code**
+- [x] **Bước 3: Viết code**
 
 Tạo `backend/app/admin/__init__.py`:
 
@@ -2023,7 +2027,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 ```
 
-- [ ] **Bước 4: Chạy test, lint, kiểm tra kiểu**
+- [x] **Bước 4: Chạy test, lint, kiểm tra kiểu**
 
 Chạy:
 
@@ -2036,7 +2040,7 @@ uv run pytest -q --no-header -p no:cacheprovider
 
 Kỳ vọng: `Success: no issues found in 15 source files`, `36 passed`.
 
-- [ ] **Bước 5: Commit**
+- [x] **Bước 5: Commit**
 
 ```bash
 git add backend/app/admin backend/app/main.py backend/tests/test_admin_users.py
@@ -2061,7 +2065,7 @@ git commit -m "feat(backend): admin user management"
 
 **Ghi chú:** task này kiểm chứng bằng cách chạy thật: build image, dựng stack, gọi HTTP, thử nginx và thử backup rồi restore. Không có test pytest mới. Việc triển khai lên VPS thật là thao tác production và không nằm trong plan này; làm theo `docs/architecture/deploy.md` khi chủ dự án xác nhận.
 
-- [ ] **Bước 1: Viết Dockerfile và script xuất OpenAPI**
+- [x] **Bước 1: Viết Dockerfile và script xuất OpenAPI**
 
 Tạo `backend/.dockerignore`:
 
@@ -2142,7 +2146,7 @@ if __name__ == "__main__":
     main()
 ```
 
-- [ ] **Bước 2: Viết compose, biến môi trường mẫu, nginx và backup**
+- [x] **Bước 2: Viết compose, biến môi trường mẫu, nginx và backup**
 
 Tạo `deploy/docker-compose.yml`:
 
@@ -2283,7 +2287,7 @@ Chạy:
 chmod +x deploy/backup/backup.sh
 ```
 
-- [ ] **Bước 3: Dựng stack thử**
+- [x] **Bước 3: Dựng stack thử**
 
 Cổng `8000` và `18081` phải còn trống. Dự án compose đặt tên `quizz-smoke` để không đụng stack nào khác.
 
@@ -2303,7 +2307,7 @@ cd ..
 
 Kỳ vọng: log migration có `Running upgrade  -> 0001`; `api running 127.0.0.1:8000->8000/tcp` và `db running 5432/tcp`.
 
-- [ ] **Bước 4: Gọi HTTP qua cổng `api`**
+- [x] **Bước 4: Gọi HTTP qua cổng `api`**
 
 Chạy:
 
@@ -2337,7 +2341,7 @@ app
 
 `404 404 404` nghĩa là docs bị tắt ở `prod`. Cookie không có `Secure` vì bước 3 đặt `QUIZZ_COOKIE_SECURE=false` để thử qua HTTP; ở production phải `true` và test `test_login_sets_hardened_cookie_and_me_works` đã kiểm chứng điều đó.
 
-- [ ] **Bước 5: Thử cấu hình nginx với `X-Forwarded-For` giả**
+- [x] **Bước 5: Thử cấu hình nginx với `X-Forwarded-For` giả**
 
 Chạy:
 
@@ -2374,7 +2378,7 @@ spoofed XFF login: 401
 
 Dòng `127.0.0.1` chứng minh header giả không được ghi vào nhật ký. Với `rate=10r/m burst=5 nodelay`, nginx cho qua liền 6 request (1 cộng burst 5) rồi trả 429. Request giả XFF ở trên đã dùng 1 suất, nên vòng lặp thấy 5 lần 422 (body rỗng) rồi 429. Vùng hồi 1 suất mỗi 6 giây: nếu từ request giả tới vòng lặp quá 6 giây (lệnh `psql` chậm) sẽ thấy 6 lần 422, kết quả đó vẫn đúng.
 
-- [ ] **Bước 6: Thử backup, prune và restore thật**
+- [x] **Bước 6: Thử backup, prune và restore thật**
 
 Chạy:
 
@@ -2397,7 +2401,7 @@ rm -rf "$B"; cd ..; unset COMPOSE_PROJECT_NAME
 
 Kỳ vọng: ba dòng `backup written`; `kept:` liệt kê đúng hai file `quizz-*.dump`; `users=1`; `alembic=0001`; `failed-run exit=1`; số file `.partial` còn lại là `0`.
 
-- [ ] **Bước 7: Dọn stack thử**
+- [x] **Bước 7: Dọn stack thử**
 
 Chạy:
 
@@ -2410,7 +2414,7 @@ docker ps -a --format '{{.Names}}' | grep -E 'quizz-smoke|quizz-nginx' || echo "
 
 Kỳ vọng: `no leftovers`.
 
-- [ ] **Bước 8: Viết tài liệu và xuất hợp đồng API**
+- [x] **Bước 8: Viết tài liệu và xuất hợp đồng API**
 
 Tạo `docs/README.md`:
 
@@ -2442,7 +2446,7 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 
 Tạo `docs/architecture/deploy.md`:
 
-```markdown
+````markdown
 # Triển khai
 
 Cập nhật lần cuối cùng với plan nền tảng backend. Hiện có hai container: `db` (PostgreSQL 17.11) và `api`. `web` và `worker` được thêm bởi các plan sau.
@@ -2524,7 +2528,7 @@ Khôi phục đè lên database đang chạy **chưa** được kiểm chứng. 
 ```bash
 cd backend && uv run python -m scripts.export_openapi
 ```
-```
+````
 
 Chạy:
 
@@ -2534,7 +2538,7 @@ cd backend && uv run python -m scripts.export_openapi
 
 Kỳ vọng: dòng `wrote .../docs/architecture/openapi.json`. File chứa các path `/api/admin/users`, `/api/admin/users/{user_id}`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/health`.
 
-- [ ] **Bước 9: Thêm hook kiểm tra hợp đồng API, chạy lại toàn bộ kiểm tra và commit**
+- [x] **Bước 9: Thêm hook kiểm tra hợp đồng API, chạy lại toàn bộ kiểm tra và commit**
 
 Thêm vào cuối danh sách `hooks` trong `.pre-commit-config.yaml` (cùng mức thụt lề với hook `mypy`):
 
@@ -2578,4 +2582,20 @@ Sau Task 5, các điều sau phải đúng:
 
 Chưa được kiểm chứng và không nằm trong plan: nginx thật trên VPS, đường `getpass` của CLI, cron backup, restore đè lên database đang chạy.
 
-Bàn giao cho plan 3 và 4: thêm `worker` hoặc `web` vào compose thì phải thay `FORWARDED_ALLOW_IPS=*` bằng địa chỉ gateway của bridge (xem `deploy/.env.example`). Spec mục 5 còn việc chuyển `task.md` thành `docs/product/vision.md`, làm khi chủ dự án commit các file đó.
+Bàn giao cho plan 3 và 4: thêm `worker` hoặc `web` vào compose thì phải thay `FORWARDED_ALLOW_IPS=*` bằng địa chỉ gateway của bridge (xem `deploy/.env.example`). Spec mục 5 còn việc chuyển `task.md` thành `docs/product/vision.md`; `task.md` không có trong repo nên việc này chờ chủ dự án cung cấp nội dung.
+
+## Kết quả thực hiện
+
+Plan xong ngày 2026-11-03. Mỗi task một commit:
+
+| Task | Commit | Nội dung |
+|---|---|---|
+| 1 | `b2d2a22` | Khung dự án, cấu hình, model và migration đầu tiên |
+| 2 | `df52903` | Băm mật khẩu, `create_user` dùng chung, CLI `create-admin` |
+| 3 | `8bb17d8` | Đăng nhập, phiên, khóa thử sai, Origin guard và app factory |
+| 4 | `45b9692` | Quản lý tài khoản bởi admin |
+| 5 | `d29739c` | Docker, nginx, backup, hợp đồng API và tài liệu |
+
+Kiểm chứng lại lúc đóng plan, sau khi dựng `quizz-testdb` bằng lệnh ở Task 1 bước 3: `cd backend && uv run pytest -q --no-header -p no:cacheprovider` → `36 passed`. `docs/architecture/openapi.json` có đúng 6 path: `/api/admin/users`, `/api/admin/users/{user_id}`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/health`.
+
+Còn treo: các mục "Chưa được kiểm chứng" ở trên, và việc chuyển `task.md` thành `docs/product/vision.md` vì repo không có `task.md`.
