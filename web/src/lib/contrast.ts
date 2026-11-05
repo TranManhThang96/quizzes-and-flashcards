@@ -1,0 +1,24 @@
+/** WCAG 2.x relative luminance and contrast ratio for #rrggbb colors. */
+function channel(value: number): number {
+  const c = value / 255;
+  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+function luminance(hex: string): number {
+  const n = Number.parseInt(hex.replace("#", ""), 16);
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/** Reads `--token: #hex;` pairs out of one CSS block. */
+export function parseTokens(block: string): Record<string, string> {
+  const tokens: Record<string, string> = {};
+  for (const match of block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6});/g)) {
+    tokens[match[1]!] = match[2]!;
+  }
+  return tokens;
+}
