@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, type RouteObject } from "react-router-dom";
-import { RequireAuth } from "./auth/guards";
+import { RequireAdmin, RequireAuth } from "./auth/guards";
 import { Spinner } from "./components/ui";
 
 // Each screen and each layout is its own lazy chunk, so the user area never
@@ -14,6 +14,10 @@ const Vocab = lazy(() => import("./pages/user/Vocab"));
 const Stats = lazy(() => import("./pages/user/Stats"));
 const Exams = lazy(() => import("./pages/user/Exams"));
 const ExamPage = lazy(() => import("./pages/user/ExamPage"));
+const AdminLayout = lazy(() => import("./components/AdminLayout"));
+const Overview = lazy(() => import("./pages/admin/Overview"));
+const AdminTopics = lazy(() => import("./pages/admin/Topics"));
+const AdminUsers = lazy(() => import("./pages/admin/Users"));
 
 const page = (element: ReactNode) => <Suspense fallback={<Spinner />}>{element}</Suspense>;
 
@@ -25,6 +29,11 @@ const userRoutes: RouteObject[] = [
   { path: "/stats", element: page(<Stats />) },
   { path: "/exams", element: page(<Exams />) },
   { path: "/exams/:id", element: page(<ExamPage />) },
+];
+const adminRoutes: RouteObject[] = [
+  { path: "/admin", element: page(<Overview />) },
+  { path: "/admin/topics", element: page(<AdminTopics />) },
+  { path: "/admin/users", element: page(<AdminUsers />) },
 ];
 
 function NotFound() {
@@ -42,7 +51,13 @@ export const router = createBrowserRouter([
   { path: "/login", element: page(<Login />) },
   {
     element: <RequireAuth />,
-    children: [{ element: page(<UserLayout />), children: userRoutes }],
+    children: [
+      { element: page(<UserLayout />), children: userRoutes },
+      {
+        element: <RequireAdmin />,
+        children: [{ element: page(<AdminLayout />), children: adminRoutes }],
+      },
+    ],
   },
   { path: "*", element: page(<NotFound />) },
 ]);
