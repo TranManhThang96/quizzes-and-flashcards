@@ -21,6 +21,7 @@ const AdminUsers = lazy(() => import("./pages/admin/Users"));
 const AdminItems = lazy(() => import("./pages/admin/Items"));
 const AdminDrafts = lazy(() => import("./pages/admin/Drafts"));
 const AdminSources = lazy(() => import("./pages/admin/Sources"));
+const AdminExams = lazy(() => import("./pages/admin/Exams"));
 
 const page = (element: ReactNode) => <Suspense fallback={<Spinner />}>{element}</Suspense>;
 
@@ -33,6 +34,7 @@ const userRoutes: RouteObject[] = [
   { path: "/exams", element: page(<Exams />) },
   { path: "/exams/:id", element: page(<ExamPage />) },
 ];
+
 const adminRoutes: RouteObject[] = [
   { path: "/admin", element: page(<Overview />) },
   { path: "/admin/topics", element: page(<AdminTopics />) },
@@ -40,6 +42,7 @@ const adminRoutes: RouteObject[] = [
   { path: "/admin/items", element: page(<AdminItems />) },
   { path: "/admin/drafts", element: page(<AdminDrafts />) },
   { path: "/admin/sources", element: page(<AdminSources />) },
+  { path: "/admin/exams", element: page(<AdminExams />) },
 ];
 
 function NotFound() {
