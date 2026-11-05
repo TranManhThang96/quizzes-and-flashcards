@@ -8,11 +8,19 @@ import { Spinner } from "./components/ui";
 const Login = lazy(() => import("./pages/Login"));
 const UserLayout = lazy(() => import("./components/UserLayout"));
 const Today = lazy(() => import("./pages/user/Today"));
+const Study = lazy(() => import("./pages/user/Study"));
+const ReviewWrong = lazy(() => import("./pages/user/ReviewWrong"));
+const Vocab = lazy(() => import("./pages/user/Vocab"));
+const Stats = lazy(() => import("./pages/user/Stats"));
 
 const page = (element: ReactNode) => <Suspense fallback={<Spinner />}>{element}</Suspense>;
 
 const userRoutes: RouteObject[] = [
   { path: "/", element: page(<Today />) },
+  { path: "/study", element: page(<Study />) },
+  { path: "/review-wrong", element: page(<ReviewWrong />) },
+  { path: "/vocab", element: page(<Vocab />) },
+  { path: "/stats", element: page(<Stats />) },
 ];
 
 function NotFound() {
