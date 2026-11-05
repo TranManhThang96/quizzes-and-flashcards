@@ -1,0 +1,53 @@
+import type { paths } from "./schema";
+
+// Every type below is derived from the generated OpenAPI paths, so a renamed
+// field or route in the backend fails `npm run typecheck` here.
+type Json<T> = T extends { content: { "application/json": infer J } } ? J : never;
+
+export type Res<
+  P extends keyof paths,
+  M extends keyof paths[P],
+  S extends number = 200,
+> = paths[P][M] extends { responses: infer R }
+  ? S extends keyof R
+    ? Json<R[S]>
+    : never
+  : never;
+
+export type Body<P extends keyof paths, M extends keyof paths[P]> = paths[P][M] extends {
+  requestBody: { content: { "application/json": infer B } };
+}
+  ? B
+  : never;
+
+export type Query<P extends keyof paths, M extends keyof paths[P] = "get"> = paths[P][M] extends {
+  parameters: { query?: infer Q };
+}
+  ? NonNullable<Q>
+  : never;
+
+export type Me = Res<"/api/auth/me", "get">;
+export type AdminUser = Res<"/api/admin/users", "get">[number];
+
+export type TopicCard = Res<"/api/topics", "get">[number];
+export type AdminTopic = Res<"/api/admin/topics", "get">[number];
+export type QueueCard = Res<"/api/study/queue", "get">[number];
+export type Stats = Res<"/api/stats", "get">;
+export type Grade = Body<"/api/review/answer", "post">["grade"];
+export type ReviewSource = NonNullable<Body<"/api/review/answer", "post">["source"]>;
+
+export type ExamSummary = Res<"/api/exams", "get">[number];
+export type ExamDetail = Res<"/api/exams/{exam_id}", "get">;
+export type Attempt = Res<"/api/attempts/{attempt_id}", "get">;
+export type AttemptItem = Attempt["items"][number];
+
+export type AdminItem = Res<"/api/admin/items", "get">[number];
+export type AdminExamSummary = Res<"/api/admin/exams", "get">[number];
+export type AdminExamDetail = Res<"/api/admin/exams/{exam_id}", "get">;
+export type ExamPreview = Res<"/api/admin/exams/preview", "post">;
+export type PreviewLine = ExamPreview["lines"][number];
+
+export type Source = Res<"/api/admin/sources/text", "post", 201>;
+export type SourceListItem = Res<"/api/admin/sources", "get">[number];
+export type Job = Res<"/api/admin/jobs", "get">[number];
+export type JobCreate = Body<"/api/admin/jobs", "post">;
