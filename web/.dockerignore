@@ -1,3 +1,4 @@
+# Host artifacts never belong in the image build context.
 node_modules
 dist
 e2e

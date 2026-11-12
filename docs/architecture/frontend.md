@@ -23,7 +23,7 @@ web/
 ```
 
 - `user/` và `admin/` tách chunk riêng: khu người dùng không tải mã quản trị.
-- Kiểu request/response sinh từ OpenAPI, nên đổi route hay trường ở backend làm `npm run typecheck` đỏ. Sửa ở SPA, không sửa `schema.d.ts` bằng tay.
+- Kiểu request/response sinh từ OpenAPI, nên đổi route hay trường ở backend làm `pnpm run typecheck` đỏ. Sửa ở SPA, không sửa `schema.d.ts` bằng tay.
 - Server state chỉ ở TanStack Query. Hai cờ giao diện (API không với tới được, có bản mới) dùng `useSyncExternalStore`.
 
 ## Token thiết kế
@@ -58,7 +58,7 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 
 ## PWA và hành vi offline
 
-- Service worker do `vite-plugin-pwa` sinh (`registerType: "prompt"`). Precache chỉ app shell: JS, CSS, HTML, icon, manifest. **Không có mục nào dưới `/api`** trong precache, và `/api/*` là route `NetworkOnly`. `npm run build` chạy `scripts/check-pwa.mjs` và thất bại nếu điều này sai.
+- Service worker do `vite-plugin-pwa` sinh (`registerType: "prompt"`). Precache chỉ app shell: JS, CSS, HTML, icon, manifest. **Không có mục nào dưới `/api`** trong precache, và `/api/*` là route `NetworkOnly`. `pnpm run build` chạy `scripts/check-pwa.mjs` và thất bại nếu điều này sai.
 - Điều hướng phía client dùng `navigateFallback: /index.html` và loại `/api/` khỏi fallback.
 - Mất mạng: shell vẫn mở, `GET /api/auth/me` lỗi mạng nên hiện màn "Bạn đang offline" kèm nút Thử lại. Đang dùng app mà rớt mạng thì có banner cảnh báo phía trên. Không có dữ liệu nào được lưu để học offline (spec mục 2).
 - Bản mới: khi service worker phát hiện bản khác, app hiện "Có bản mới của ứng dụng" + nút Tải lại; bấm thì service worker mới nhận việc và trang tải lại. App kiểm tra bản mới mỗi giờ.
@@ -78,18 +78,18 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 
 ```bash
 cd web
-npm install
-npm run gen:api          # sinh src/api/schema.d.ts từ docs/architecture/openapi.json
-npm run check:contract   # báo thiếu route nào của plan 2/3
-npm run typecheck
-npm test                 # Vitest cho src/lib và src/api
-npm run build            # tsc + vite build + check-pwa
+pnpm install
+pnpm run gen:api          # sinh src/api/schema.d.ts từ docs/architecture/openapi.json
+pnpm run check:contract   # báo thiếu route nào của plan 2/3
+pnpm run typecheck
+pnpm test                 # Vitest cho src/lib và src/api
+pnpm run build            # tsc + vite build + check-pwa
 ```
 
 Dev: API chỉ nhận request ghi khi `Origin` khớp `QUIZZ_APP_ORIGIN`, và Vite giữ nguyên `Origin` khi proxy. Vì vậy chạy API với `QUIZZ_APP_ORIGIN=http://127.0.0.1:8088` và `QUIZZ_COOKIE_SECURE=false`, rồi:
 
 ```bash
-npm run dev -- --host 127.0.0.1 --port 8088 --strictPort
+pnpm run dev --host 127.0.0.1 --port 8088 --strictPort
 ```
 
 Smoke test cần stack đầy đủ (plan 2 và 3) và dùng nginx thật trong `deploy/smoke/`; xem mục "Smoke test bằng Playwright" trong `architecture/deploy.md`.

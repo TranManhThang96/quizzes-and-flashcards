@@ -6,11 +6,12 @@
   "engines": {
     "node": "^24.0.0"
   },
+  "packageManager": "pnpm@10.14.0",
   "scripts": {
     "dev": "vite",
     "gen:api": "openapi-typescript ../docs/architecture/openapi.json -o src/api/schema.d.ts",
     "check:contract": "node scripts/check-contract.mjs",
-    "check:api": "npm run --silent gen:api && git ls-files --error-unmatch src/api/schema.d.ts > /dev/null && git diff --exit-code -- src/api/schema.d.ts",
+    "check:api": "pnpm run --silent gen:api && git ls-files --error-unmatch src/api/schema.d.ts > /dev/null && git diff --exit-code -- src/api/schema.d.ts",
     "icons": "node scripts/make-icons.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

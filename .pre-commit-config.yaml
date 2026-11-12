@@ -27,7 +27,7 @@ repos:
         files: ^(backend/|docs/architecture/openapi\.json$)
       - id: web-contract
         name: web API types up to date
-        entry: bash -c 'cd web && npm run --silent check:api'
+        entry: bash -c 'cd web && pnpm run --silent check:api'
         language: system
         pass_filenames: false
-        files: ^(docs/architecture/openapi\.json|web/src/api/schema\.d\.ts|web/package(-lock)?\.json)$
+        files: ^(docs/architecture/openapi\.json|web/src/api/schema\.d\.ts|web/package\.json|web/pnpm-lock\.yaml)$

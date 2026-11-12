@@ -1,58 +1,52 @@
+# Application stack for the VPS. PostgreSQL, Redis and Garage are NOT defined
+# here: they live in the shared stack (vps-script/infra) and are reached by
+# container name over the external `shared-net` network:
+#
+#   postgres  -> shared-postgres:5432
+#   redis     -> shared-redis:6379 (password required, unused by the code yet)
+#   garage    -> shared-garage:3900 (unused by the code yet)
+#
+# Join the network once on the host: `cd vps-script/infra && make network`.
+# Local development does not use this file: see docs/huong-dan-chay-local.md.
 name: quizz
 
 services:
-  db:
-    image: postgres:17.11-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: quizz
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
-      POSTGRES_DB: quizz
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U quizz -d quizz"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
   api:
     build: ../backend
-    image: quizz-backend
+    image: ${BACKEND_IMAGE:-quizz-backend}
     restart: unless-stopped
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      QUIZZ_DATABASE_URL: postgresql+psycopg://quizz:${POSTGRES_PASSWORD}@db:5432/quizz
+      # The database and user are created once in the shared stack:
+      #   cd vps-script/infra && make db-create NAME=quizz
+      QUIZZ_DATABASE_URL: postgresql+psycopg://${DB_USER:?set DB_USER in deploy/.env}:${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}@shared-postgres:5432/${DB_NAME:-quizz}
       QUIZZ_APP_ORIGIN: ${QUIZZ_APP_ORIGIN:?set QUIZZ_APP_ORIGIN in deploy/.env}
       QUIZZ_ENVIRONMENT: ${QUIZZ_ENVIRONMENT:-prod}
       QUIZZ_COOKIE_SECURE: ${QUIZZ_COOKIE_SECURE:-true}
       QUIZZ_APP_TIMEZONE: ${QUIZZ_APP_TIMEZONE:-Asia/Ho_Chi_Minh}
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?query the compose bridge gateway, see .env.example}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?read the shared-net gateway, see deploy/.env.example}
     ports:
       # Loopback only: the host nginx is the single public entry point.
       - "127.0.0.1:8000:8000"
+    networks: [shared]
 
   worker:
     build: ../backend
-    image: quizz-backend
+    image: ${BACKEND_IMAGE:-quizz-backend}
     restart: unless-stopped
     # Same image as `api`, different process. No published port: it only talks
-    # to `db` and the LLM gateway.
+    # to shared-postgres and the LLM gateway.
     command: ["python", "-m", "app.worker"]
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      QUIZZ_DATABASE_URL: postgresql+psycopg://quizz:${POSTGRES_PASSWORD}@db:5432/quizz
+      QUIZZ_DATABASE_URL: postgresql+psycopg://${DB_USER:?set DB_USER in deploy/.env}:${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}@shared-postgres:5432/${DB_NAME:-quizz}
       QUIZZ_ENVIRONMENT: ${QUIZZ_ENVIRONMENT:-prod}
       QUIZZ_LLM_BASE_URL: ${QUIZZ_LLM_BASE_URL:?set QUIZZ_LLM_BASE_URL in deploy/.env}
       QUIZZ_LLM_API_KEY: ${QUIZZ_LLM_API_KEY:?set QUIZZ_LLM_API_KEY in deploy/.env}
       QUIZZ_LLM_MODEL: ${QUIZZ_LLM_MODEL:?set QUIZZ_LLM_MODEL in deploy/.env}
+    networks: [shared]
 
   web:
     build: ../web
+    image: ${WEB_IMAGE:-quizz-web}
     restart: unless-stopped
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/index.html"]
@@ -62,6 +56,10 @@ services:
     ports:
       # Loopback only: the host nginx is the single public entry point.
       - "127.0.0.1:8080:80"
+    networks: [shared]
 
-volumes:
-  pgdata:
+networks:
+  shared:
+    # Created by `make network` in the shared infra stack; never created here.
+    name: ${SHARED_NETWORK:-shared-net}
+    external: true

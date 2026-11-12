@@ -19,10 +19,15 @@ from app.models import GenerationJob, Item, Source, Topic, User
 from app.text import slugify
 from app.users import create_user
 
-TEST_DB_URL = os.environ.get(
-    "QUIZZ_TEST_DATABASE_URL",
-    "postgresql+psycopg://quizz:test@127.0.0.1:55432/quizz_test",
-)
+TEST_DB_URL = os.environ.get("QUIZZ_TEST_DATABASE_URL", "")
+if not TEST_DB_URL:
+    # The test database lives in the shared Postgres stack; its random password
+    # is in the local .env, so only the Makefile can supply the full URL.
+    pytest.exit(
+        "QUIZZ_TEST_DATABASE_URL chưa đặt: chạy `make test-backend` "
+        "(hoặc export biến này với database kết thúc bằng _test)",
+        returncode=2,
+    )
 ORIGIN = "https://quizz.test"
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 

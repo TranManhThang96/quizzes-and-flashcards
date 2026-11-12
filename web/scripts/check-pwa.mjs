@@ -1,5 +1,5 @@
 // Post-build guard for the PWA contract: the app shell is precached, nothing
-// under /api is, and /api is routed NetworkOnly. Run by `npm run build`.
+// under /api is, and /api is routed NetworkOnly. Run by `pnpm run build`.
 import { existsSync, readFileSync } from "node:fs";
 
 const fail = (message) => {

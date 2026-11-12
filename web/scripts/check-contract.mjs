@@ -1,5 +1,5 @@
 // Fails fast when docs/architecture/openapi.json lacks an operation the SPA calls.
-// Run it before `npm run gen:api`: a missing backend plan shows up here as a clear
+// Run it before `pnpm run gen:api`: a missing backend plan shows up here as a clear
 // list instead of as dozens of TypeScript errors.
 import { readFileSync } from "node:fs";
 

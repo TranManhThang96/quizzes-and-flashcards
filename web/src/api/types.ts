@@ -1,7 +1,7 @@
 import type { paths } from "./schema";
 
 // Every type below is derived from the generated OpenAPI paths, so a renamed
-// field or route in the backend fails `npm run typecheck` here.
+// field or route in the backend fails `pnpm run typecheck` here.
 type Json<T> = T extends { content: { "application/json": infer J } } ? J : never;
 
 export type Res<

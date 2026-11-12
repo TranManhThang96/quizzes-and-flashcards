@@ -49,7 +49,7 @@ export default defineConfig({
   ],
   server: {
     // The API only accepts writes whose Origin equals QUIZZ_APP_ORIGIN, so open the
-    // dev server on that exact origin: npm run dev -- --host 127.0.0.1 --port 8088 --strictPort
+    // dev server on that exact origin: pnpm run dev --host 127.0.0.1 --port 8088 --strictPort
     proxy: { "/api": "http://127.0.0.1:8000" },
   },
   test: {

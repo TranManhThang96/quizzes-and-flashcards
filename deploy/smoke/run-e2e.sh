@@ -12,4 +12,4 @@ trap '"$here/edge.sh" down' EXIT
 "$here/edge.sh" up
 
 cd "$here/../../web"
-E2E_BASE_URL=http://127.0.0.1:8088 npx playwright test "$@"
+E2E_BASE_URL=http://127.0.0.1:8088 pnpm exec playwright test "$@"
