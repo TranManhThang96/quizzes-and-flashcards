@@ -21,7 +21,7 @@ Mọi thao tác thường ngày nằm trong `Makefile` ở gốc repo. Chạy `m
 | GNU make | 4.x | `make --version` |
 | `curl` | bất kỳ | `curl --version` (dùng cho health check và `make e2e`) |
 
-Repo có ba thư mục: `backend/` (FastAPI, Alembic, worker), `web/` (React + Vite + PWA), `deploy/` (compose, nginx, backup, smoke test production).
+Repo có ba thư mục: `backend/` (FastAPI, Alembic, runner sinh nội dung), `web/` (React + Vite + PWA), `deploy/` (compose, nginx, backup, smoke test production).
 
 ## Chạy nhanh
 
@@ -149,7 +149,7 @@ Kiểm tra nhanh:
 curl -s http://127.0.0.1:8000/api/health   # {"status":"ok"}
 ```
 
-Mọi target cần database (`migrate`, `admin`, `api`, `worker`, `test-backend`) chạy `make db-check` trước, nên lỗi kết nối hiện ra trước khi uvicorn khởi động.
+Mọi target cần database (`migrate`, `admin`, `api`, `test-backend`) chạy `make db-check` trước, nên lỗi kết nối hiện ra trước khi uvicorn khởi động.
 
 ## 6. Frontend
 
@@ -168,21 +168,17 @@ make preview      # build rồi vite preview ở :8088 (dừng make web trước
 
 `make preview` chạy bản build ở đúng origin `8088` để cookie và `Origin` vẫn hợp lệ; dùng khi cần thử PWA/offline. Đừng chạy đồng thời với `make web` vì cả hai dùng cổng này.
 
-## 7. Worker (tuỳ chọn)
+## 7. Gateway LLM (tuỳ chọn)
 
-Chỉ cần khi thử pipeline sinh nội dung. Không chạy worker thì job do admin tạo sẽ nằm ở trạng thái "Đang chờ".
-
-```bash
-make worker
-```
-
-Mặc định worker dùng gateway giả `http://127.0.0.1:9/v1`; job sinh nội dung sẽ lỗi cho tới khi có gateway thật. Truyền gateway thật khi chạy:
+Runner sinh nội dung chạy trong `api`; không cần tiến trình thứ ba. Mặc định gateway trỏ vào
+`http://127.0.0.1:9/v1` nên job sẽ lỗi cho tới khi truyền gateway thật:
 
 ```bash
-make worker \
+make api \
   QUIZZ_LLM_BASE_URL='https://gateway.example/v1' \
   QUIZZ_LLM_API_KEY='...' \
-  QUIZZ_LLM_MODEL='...'
+  QUIZZ_LLM_MODEL='...' \
+  QUIZZ_EMBEDDING_MODEL='...'   # tuỳ chọn, bật so khớp ngữ nghĩa
 ```
 
 ## 8. Các target trong Makefile
@@ -194,13 +190,13 @@ make worker \
 | `make hooks` | Cài pre-commit hook |
 | `make install-e2e` | Cài Chromium cho Playwright |
 | `make db-check` | Kiểm tra kết nối database ứng dụng + database test |
+| `make db-extensions` | Cài `pgvector` + `pg_trgm` (một lần, cần superuser) |
 | `make db-shell` | `psql` vào database `quizz` (qua container `shared-postgres`) |
 | `make reset-db` | Xoá schema database `quizz` rồi migrate lại |
 | `make migrate` | `alembic upgrade head` |
 | `make admin` | Tạo admin (`ADMIN_USER`, `ADMIN_PASSWORD`) |
 | `make api` | uvicorn + reload ở `:8000` |
 | `make web` | Vite ở `:8088` |
-| `make worker` | Worker sinh nội dung |
 | `make build-web` | Build PWA |
 | `make preview` | Build + preview PWA ở `8088` |
 | `make test` | Test backend + web |
@@ -293,7 +289,7 @@ make precommit     # cần web/node_modules đã cài
 | `make test-backend` báo database phải kết thúc bằng `_test` | `TEST_DB_NAME` trong `.env` sai; phải là `quizz_test` |
 | `QUIZZ_TEST_DATABASE_URL chưa đặt` | Chạy pytest trực tiếp thay vì `make test-backend`; dùng make hoặc export biến đó |
 | `Port 8088 is already in use` | Còn Vite hoặc nginx smoke cũ: dừng tiến trình, `docker rm -f quizz-smoke-edge`; hoặc đổi `WEB_PORT`/`APP_ORIGIN` đồng thời |
-| Job sinh nội dung không chạy | Chưa bật `make worker`, hoặc `QUIZZ_LLM_*` vẫn là gateway giả/không có gateway thật |
+| Job sinh nội dung lỗi | `QUIZZ_LLM_*` vẫn là gateway giả hoặc không có gateway thật; xem lỗi trong job |
 
 ## Ghi chú về PWA
 

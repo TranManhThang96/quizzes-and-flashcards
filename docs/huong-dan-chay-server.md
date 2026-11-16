@@ -12,14 +12,13 @@ graph LR
   N -->|/api/| A[api container<br/>127.0.0.1:8000]
   N -->|/| W[web container<br/>127.0.0.1:8080]
   A -->|shared-net| P[(shared-postgres)]
-  K[worker container] -->|shared-net| P
-  K --> G[gateway LLM]
+  A -->|HTTPS| G[gateway LLM]
 ```
 
-- `deploy/docker-compose.yml` chỉ có `api`, `worker`, `web`. Không có container database và không có volume dữ liệu.
-- Cả ba container tham gia external network `shared-net` (tạo bởi stack dùng chung), nên gọi database bằng tên `shared-postgres:5432`.
+- `deploy/docker-compose.yml` chỉ có `api`, `web`. Không có container database và không có volume dữ liệu.
+- Cả hai container tham gia external network `shared-net` (tạo bởi stack dùng chung), nên gọi database bằng tên `shared-postgres:5432`.
 - `api` và `web` publish ra loopback (`127.0.0.1:8000`, `127.0.0.1:8080`). nginx trên host là cửa công khai duy nhất.
-- `worker` không publish cổng; nó chỉ nói chuyện với `shared-postgres` và gateway LLM.
+- Runner sinh nội dung chạy trong `api`, không có container riêng.
 
 ## 1. Hạ tầng dùng chung (một lần cho cả VPS)
 
@@ -60,10 +59,11 @@ chmod 600 .env
 | `DB_PASSWORD` | mật khẩu `make db-create NAME=quizz` đã in |
 | `DB_NAME` | `quizz` |
 | `QUIZZ_APP_ORIGIN` | origin công khai, ví dụ `https://quizz.thangtm.io.vn` (không có `/` cuối) |
-| `QUIZZ_LLM_BASE_URL`, `QUIZZ_LLM_API_KEY`, `QUIZZ_LLM_MODEL` | gateway tương thích OpenAI; chỉ `worker` nhận |
+| `QUIZZ_LLM_BASE_URL`, `QUIZZ_LLM_API_KEY`, `QUIZZ_LLM_MODEL` | gateway tương thích OpenAI; `api` nhận |
+| `QUIZZ_EMBEDDING_MODEL` | tuỳ chọn: model embeddings; trống = chỉ dùng trigram |
 | `FORWARDED_ALLOW_IPS` | gateway của `shared-net`, xem lệnh dưới |
 
-`api`/`worker`/`web` đều nằm trên `shared-net`, nên kết nối từ nginx trên host đi vào container qua gateway của bridge đó chứ không phải `127.0.0.1`. uvicorn chỉ tin `X-Forwarded-For`/`X-Forwarded-Proto` từ peer này; để `*` thì container bất kỳ trên `shared-net` giả được IP client dùng cho khóa đăng nhập:
+`api`/`web` đều nằm trên `shared-net`, nên kết nối từ nginx trên host đi vào container qua gateway của bridge đó chứ không phải `127.0.0.1`. uvicorn chỉ tin `X-Forwarded-For`/`X-Forwarded-Proto` từ peer này; để `*` thì container bất kỳ trên `shared-net` giả được IP client dùng cho khóa đăng nhập:
 
 ```bash
 docker network inspect shared-net --format '{{(index .IPAM.Config 0).Gateway}}'
@@ -79,12 +79,15 @@ cd ~/workspaces/mysource/quizzes-and-flashcards/deploy
 
 docker compose config          # kiểm tra biến đã đủ, không in secret ra ngoài
 docker compose build
+# Một lần cho database mới: cài pgvector + pg_trgm bằng superuser.
+docker exec -i shared-postgres psql -U postgres -d quizz \
+  -v app_user=quizz -v test_user=quizz_test -f - < extensions.sql
 docker compose run --rm api alembic upgrade head
 docker compose up -d
 docker compose ps
 ```
 
-Migration phải chạy **trước** khi `api` phục vụ request, và `worker` không tự chạy migration. `docker compose run --rm api ...` dùng đúng image và biến môi trường của stack.
+Migration phải chạy **trước** khi `api` phục vụ request. `docker compose run --rm api ...` dùng đúng image và biến môi trường của stack.
 
 Tạo tài khoản admin (lệnh hỏi mật khẩu qua `getpass`, cần terminal tương tác):
 
@@ -97,7 +100,7 @@ Kiểm tra:
 ```bash
 curl -s http://127.0.0.1:8000/api/health     # {"status":"ok"}
 curl -sI http://127.0.0.1:8080/ | head -3    # web container trả 200
-docker compose logs -f --tail=50 api worker
+docker compose logs -f --tail=50 api
 ```
 
 Ở `QUIZZ_ENVIRONMENT=prod`, `/api/docs` và `/api/openapi.json` bị tắt. Hợp đồng API nằm trong `docs/architecture/openapi.json`, sinh bằng `make openapi`.
@@ -119,7 +122,7 @@ Cấu hình ghi đè `X-Forwarded-For` bằng `$remote_addr` (không nối thêm
 
 ## 5. Deploy image lên VPS
 
-Có hai cách. Cả hai đều **giữ nguyên** các container dùng chung: image chỉ thay `api`/`worker`/`web`.
+Có hai cách. Cả hai đều **giữ nguyên** các container dùng chung: image chỉ thay `api`/`web`.
 
 ### Cách A: build trên VPS từ source
 
@@ -162,7 +165,7 @@ Rollback: trước khi deploy, giữ tag cũ (`docker tag quizz-backend:2026-11-
 
 | Việc | Lệnh |
 |---|---|
-| Log | `docker compose logs -f --tail=100 api worker` |
+| Log | `docker compose logs -f --tail=100 api` |
 | Trạng thái | `docker compose ps` |
 | Hàng đợi sinh nội dung | `docker exec -i shared-postgres psql -U quizz -d quizz -c "select id, status, attempts from generation_jobs order by id desc limit 10"` |
 | psql vào database | `docker exec -it shared-postgres psql -U quizz -d quizz` |
@@ -212,7 +215,7 @@ Script không thể dump sai database: `DB_USER`/`DB_NAME` lấy từ `deploy/.e
 | `Bind for 127.0.0.1:8000 failed: port is already allocated` | Có app khác đã dùng 8000/8080: `docker ps`, hoặc đổi cổng publish và `proxy_pass` trong nginx cùng lúc |
 | nginx trả `502` | `api`/`web` chưa chạy hoặc chưa healthy: `docker compose ps`, `docker compose logs api` |
 | Web hiện bản cũ sau khi deploy | Service worker chờ người dùng bấm "Tải lại"; kiểm tra `Cache-Control` của `/index.html` là `no-cache` |
-| Job sinh nội dung kẹt "Đang chờ" | `worker` không chạy hoặc không có gateway thật: `docker compose logs worker` |
+| Job sinh nội dung lỗi | Kiểm tra gateway trong `docker compose logs api`, hoặc `QUIZZ_GENERATION_ENABLED` |
 | Ổ đĩa đầy | Dump trong `/var/backups/quizz`, log container (xoay 10 MB × 3), và `infra/data` — kiểm tra cả ba |
 
 ## 9. Lưu ý

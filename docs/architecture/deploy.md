@@ -5,7 +5,6 @@
 | Container | Image | Vai trò |
 |---|---|---|
 | `api` | `quizz-backend` | FastAPI qua uvicorn, publish `127.0.0.1:8000` |
-| `worker` | `quizz-backend` (cùng image) | `python -m app.worker`, không publish cổng |
 | `web` | `quizz-web` | nginx phục vụ file tĩnh của SPA, publish `127.0.0.1:8080` |
 
 PostgreSQL, Redis và Garage **không** nằm trong stack này. Chúng chạy trong stack dùng chung `../vps-script/infra` và được gọi bằng tên container qua external network `shared-net`:
@@ -30,20 +29,21 @@ Sao `deploy/.env.example` thành `deploy/.env` và điền. File này không đ�
 | `DB_USER` | User sở hữu database của app, tạo bởi `make db-create NAME=quizz` |
 | `DB_PASSWORD` | Mật khẩu user đó (hex, vì nó nằm trong connection URL) |
 | `DB_NAME` | Database của app. Mặc định `quizz` |
-| `BACKEND_IMAGE` | Image cho `api` + `worker`. Mặc định `quizz-backend`; đặt tag khi chuyển image lên VPS |
+| `BACKEND_IMAGE` | Image cho `api`. Mặc định `quizz-backend`; đặt tag khi chuyển image lên VPS |
 | `WEB_IMAGE` | Image cho `web`. Mặc định `quizz-web` |
 | `QUIZZ_APP_ORIGIN` | Origin công khai, ví dụ `https://quizz.thangtm.io.vn`. Request ghi có `Origin` khác sẽ bị 403 |
 | `QUIZZ_ENVIRONMENT` | `prod` tắt docs và `/api/openapi.json` |
 | `QUIZZ_COOKIE_SECURE` | `true` ở production. Chỉ đặt `false` khi thử qua HTTP thuần |
 | `QUIZZ_APP_TIMEZONE` | Múi giờ tính ngày của hàng đợi và streak. Mặc định `Asia/Ho_Chi_Minh` |
 | `FORWARDED_ALLOW_IPS` | Bắt buộc. Peer mà uvicorn tin `X-Forwarded-*`; phải là gateway của `shared-net`. Xem mục dưới |
-| `QUIZZ_LLM_BASE_URL` | Base URL của gateway tương thích OpenAI, ví dụ `https://gateway.example/v1`. Chỉ `worker` nhận |
+| `QUIZZ_LLM_BASE_URL` | Base URL của gateway tương thích OpenAI, ví dụ `https://gateway.example/v1`. `api` nhận |
 | `QUIZZ_LLM_API_KEY` | Key gateway. Không lưu DB, không ra frontend |
 | `QUIZZ_LLM_MODEL` | Tên model mà gateway chấp nhận |
+| `QUIZZ_EMBEDDING_MODEL` | Model embeddings; để trống thì chỉ so khớp trigram |
 
 `QUIZZ_DATABASE_URL` không khai báo trong `.env`: compose tự dựng từ `DB_USER`/`DB_PASSWORD`/`DB_NAME` với host `shared-postgres:5432`, nên không thể lệch nhau giữa ba biến này.
 
-Các biến tinh chỉnh (không cần khai báo, có mặc định): `QUIZZ_LLM_CHUNK_CHARS` (8000), `QUIZZ_LLM_TIMEOUT_SECONDS` (120), `QUIZZ_MAX_SOURCE_CHARS` (200000), `QUIZZ_MAX_PDF_BYTES` (20971520), `QUIZZ_MAX_URL_BYTES` (5242880), `QUIZZ_URL_TIMEOUT_SECONDS` (15), `QUIZZ_URL_MAX_REDIRECTS` (3), `QUIZZ_MAX_JOB_ITEMS` (50), `QUIZZ_WORKER_POLL_SECONDS` (2), `QUIZZ_WORKER_HEARTBEAT_SECONDS` (30), `QUIZZ_WORKER_STALE_SECONDS` (300), `QUIZZ_WORKER_MAX_ATTEMPTS` (3). Compose chỉ truyền các biến được liệt kê trong `environment:` của từng service; muốn đổi một biến tinh chỉnh, thêm nó vào `environment:` của `api` hoặc `worker` (đừng dựa vào `deploy/.env` một mình). `PDF_TIMEOUT_SECONDS` (60) là hằng trong `app/extract.py`, không đọc từ env.
+Các biến tinh chỉnh (không cần khai báo, có mặc định): `QUIZZ_LLM_CHUNK_CHARS` (8000), `QUIZZ_LLM_TIMEOUT_SECONDS` (120), `QUIZZ_MAX_SOURCE_CHARS` (200000), `QUIZZ_MAX_PDF_BYTES` (20971520), `QUIZZ_MAX_URL_BYTES` (5242880), `QUIZZ_URL_TIMEOUT_SECONDS` (15), `QUIZZ_URL_MAX_REDIRECTS` (3), `QUIZZ_MAX_JOB_ITEMS` (50), `QUIZZ_WORKER_POLL_SECONDS` (2), `QUIZZ_WORKER_HEARTBEAT_SECONDS` (30), `QUIZZ_WORKER_STALE_SECONDS` (300), `QUIZZ_WORKER_MAX_ATTEMPTS` (3). Compose chỉ truyền các biến được liệt kê trong `environment:` của từng service; muốn đổi một biến tinh chỉnh, thêm nó vào `environment:` của `api` (đừng dựa vào `deploy/.env` một mình). `PDF_TIMEOUT_SECONDS` (60) là hằng trong `app/extract.py`, không đọc từ env.
 
 ## `FORWARDED_ALLOW_IPS`
 
@@ -67,7 +67,7 @@ Kiểm chứng sau khi dựng stack:
     # Kỳ vọng: 198.51.100.77
 
     # 2) Từ container khác cùng network: X-Forwarded-For phải bị bỏ qua.
-    docker compose exec -T worker python - <<'PY'
+    docker compose exec -T api python - <<'PY'
     import urllib.request
     req = urllib.request.Request(
         "http://api:8000/api/auth/login",
@@ -83,7 +83,7 @@ Kiểm chứng sau khi dựng stack:
     PY
     docker exec -i shared-postgres psql -U quizz -d quizz \
       -c "select ip from login_attempts order by id desc limit 1"
-    # Kỳ vọng: IP của container worker (172.x/192.168.x), KHÔNG phải 203.0.113.9
+    # Kỳ vọng: IP của container api (172.x/192.168.x), KHÔNG phải 203.0.113.9
 
 Lần kiểm chứng 1 ghi vào `login_attempts`; xoá sau khi thử: `delete from login_attempts where username = 'nobody'`.
 
@@ -97,6 +97,9 @@ make db-create NAME=quizz      # in mật khẩu một lần, chép vào deploy/
 cd ../../quizzes-and-flashcards/deploy
 docker compose config          # biến bắt buộc đã đủ
 docker compose build
+# Một lần cho database mới: pgvector + pg_trgm, chạy bằng superuser.
+docker exec -i shared-postgres psql -U postgres -d quizz \
+  -v app_user=quizz -v test_user=quizz_test -f - < deploy/extensions.sql
 docker compose run --rm api alembic upgrade head
 docker compose up -d
 docker compose exec api python -m app.cli create-admin --username <tên>
@@ -104,15 +107,14 @@ docker compose exec api python -m app.cli create-admin --username <tên>
 
 Lệnh cuối hỏi mật khẩu bằng `getpass`, cần terminal tương tác. Đã kiểm chứng đường `QUIZZ_ADMIN_PASSWORD`; đường `getpass` chưa chạy thử.
 
-Cập nhật phiên bản mới (build tại chỗ): `docker compose build`, `docker compose run --rm api alembic upgrade head`, rồi `docker compose up -d`. Khi chuyển image từ nơi khác: trỏ `BACKEND_IMAGE`/`WEB_IMAGE` tới tag mới và dùng `docker compose up -d --no-build`, xem [hướng dẫn server](../huong-dan-chay-server.md#5-deploy-image-lên-vps). `worker` không tự chạy migration.
+Cập nhật phiên bản mới (build tại chỗ): `docker compose build`, `docker compose run --rm api alembic upgrade head`, rồi `docker compose up -d`. Khi chuyển image từ nơi khác: trỏ `BACKEND_IMAGE`/`WEB_IMAGE` tới tag mới và dùng `docker compose up -d --no-build`, xem [hướng dẫn server](../huong-dan-chay-server.md#5-deploy-image-lên-vps).
 
 ## Worker
 
-`worker` poll bảng `generation_jobs` mỗi 2 giây, claim job bằng `SELECT ... FOR UPDATE SKIP LOCKED`, gửi heartbeat mỗi 30 giây và ghi kết quả vào `result`/`error`. Job `running` có heartbeat cũ hơn 5 phút bị đưa về `queued` với `attempts + 1`; đủ 3 lần thì `failed`. SIGTERM dừng vòng lặp sau khi job hiện tại xong.
+Runner sinh nội dung chạy trong process `api`: giữ advisory lock để chỉ một instance xử lý, poll `generation_jobs` mỗi 2 giây, claim bằng `SELECT ... FOR UPDATE SKIP LOCKED`, gửi heartbeat mỗi 30 giây. Job `running` có heartbeat cũ hơn 5 phút bị đưa về `queued` với `attempts + 1`; đủ 3 lần thì `failed`.
 
 ```bash
-docker compose logs -f worker
-docker compose ps worker
+docker compose logs -f api | grep -i generation
 ```
 
 Xem nhanh hàng đợi:
@@ -136,7 +138,7 @@ Hai file mẫu nằm trong `deploy/nginx/`:
 - `quizz-limit.conf` thuộc ngữ cảnh `http {}`. Đặt vào `/etc/nginx/conf.d/`. Nó khai báo vùng `limit_req` cho trang đăng nhập.
 - `quizz-api.conf` thuộc ngữ cảnh `server {}` của `quizz.thangtm.io.vn`. Thêm `include` vào server block có TLS sẵn.
 
-Location `/api/` có `client_max_body_size 25m` (đủ cho PDF 20 MB cộng overhead multipart) và `proxy_read_timeout 120s` (đủ cho việc tải URL và trích PDF trong một request). Job sinh nội dung chạy ở `worker`, không đi qua nginx.
+Location `/api/` có `client_max_body_size 25m` (đủ cho PDF 20 MB cộng overhead multipart) và `proxy_read_timeout 120s` (đủ cho việc tải URL và trích PDF trong một request). Job sinh nội dung chạy trong `api`, không đi qua nginx.
 
 Điểm quan trọng: `X-Forwarded-For` được **ghi đè** bằng `$remote_addr`, không nối thêm. API lấy phần tử đầu làm IP client cho việc khóa đăng nhập, nên header do client gửi phải bị bỏ. Đã kiểm chứng với nginx 1.29 trong container: header giả `198.51.100.77, 203.0.113.10` không xuất hiện trong `login_attempts.ip`. Cấu hình trên nginx thật của VPS chưa được thử.
 
@@ -161,7 +163,7 @@ Bị khóa theo IP thì thay điều kiện bằng `ip = '<địa chỉ>'`.
 BACKUP_DIR=/var/backups/quizz deploy/backup/backup.sh
 ```
 
-Bảng `sources` chứa văn bản đã trích (tới 200.000 ký tự mỗi nguồn), nên dump sẽ lớn dần; script không cần đổi, chỉ cần để ý dung lượng đĩa. `worker` không giữ trạng thái riêng: mọi thứ nằm trong DB, khôi phục xong là job `queued` tự chạy tiếp.
+Bảng `sources` chứa văn bản đã trích (tới 200.000 ký tự mỗi nguồn), nên dump sẽ lớn dần; script không cần đổi, chỉ cần để ý dung lượng đĩa. Runner không giữ trạng thái riêng: mọi thứ nằm trong DB, khôi phục xong là job `queued` tự chạy tiếp.
 
 Ví dụ cron (chưa chạy thử), chạy bằng user có quyền dùng Docker:
 
@@ -227,7 +229,7 @@ cp .env.example .env        # nếu chưa có; điền DB_* và FORWARDED_ALLOW_
 # Đặt QUIZZ_APP_ORIGIN=http://127.0.0.1:8088 và QUIZZ_COOKIE_SECURE=false cho stack smoke.
 docker compose build
 docker compose run --rm api alembic upgrade head
-docker compose up -d api worker web
+docker compose up -d api web
 docker compose exec api python -m app.cli create-admin --username <tên>
 cd ..
 E2E_ADMIN_USER=<tên> E2E_ADMIN_PASSWORD=<mật khẩu> deploy/smoke/run-e2e.sh
