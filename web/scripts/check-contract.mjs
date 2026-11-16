@@ -29,6 +29,7 @@ const REQUIRED = {
   "/api/admin/jobs/{job_id}/candidates": ["get"],
   "/api/admin/jobs/{job_id}/candidates/{candidate_id}": ["patch", "delete"],
   "/api/admin/jobs/{job_id}/commit": ["post"],
+  "/api/admin/overview": ["get"],
   "/api/admin/items/check-duplicate": ["post"],
   "/api/topics": ["get"],
   "/api/study/queue": ["get"],

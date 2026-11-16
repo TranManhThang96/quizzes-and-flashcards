@@ -421,6 +421,29 @@
         "title": "CommitOut",
         "type": "object"
       },
+      "DayPoint": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "reviews": {
+            "title": "Reviews",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "reviews",
+          "correct"
+        ],
+        "title": "DayPoint",
+        "type": "object"
+      },
       "DuplicateIn": {
         "properties": {
           "content": {
@@ -951,6 +974,50 @@
           "password"
         ],
         "title": "LoginIn",
+        "type": "object"
+      },
+      "OverviewOut": {
+        "properties": {
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "jobs_active": {
+            "title": "Jobs Active",
+            "type": "integer"
+          },
+          "published_items": {
+            "title": "Published Items",
+            "type": "integer"
+          },
+          "recent_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Recent Jobs",
+            "type": "array"
+          },
+          "reviews_7d": {
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            },
+            "title": "Reviews 7D",
+            "type": "array"
+          },
+          "users_active": {
+            "title": "Users Active",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drafts",
+          "jobs_active",
+          "published_items",
+          "users_active",
+          "reviews_7d",
+          "recent_jobs"
+        ],
+        "title": "OverviewOut",
         "type": "object"
       },
       "PreviewOut": {
@@ -2896,6 +2963,27 @@
           }
         },
         "summary": "Commit",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/overview": {
+      "get": {
+        "operationId": "overview_api_admin_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Overview",
         "tags": [
           "admin"
         ]

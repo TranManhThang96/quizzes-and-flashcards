@@ -266,6 +266,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sources": {
         parameters: {
             query?: never;
@@ -803,6 +820,15 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedOut"][];
         };
+        /** DayPoint */
+        DayPoint: {
+            /** Correct */
+            correct: number;
+            /** Date */
+            date: string;
+            /** Reviews */
+            reviews: number;
+        };
         /** DuplicateIn */
         DuplicateIn: {
             /** Content */
@@ -1010,6 +1036,21 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /** Drafts */
+            drafts: number;
+            /** Jobs Active */
+            jobs_active: number;
+            /** Published Items */
+            published_items: number;
+            /** Recent Jobs */
+            recent_jobs: components["schemas"]["JobOut"][];
+            /** Reviews 7D */
+            reviews_7d: components["schemas"]["DayPoint"][];
+            /** Users Active */
+            users_active: number;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -2039,6 +2080,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
         };
