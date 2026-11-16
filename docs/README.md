@@ -35,3 +35,4 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 - [Plan 5: pipeline sinh nội dung có duyệt](plans/2026-11-16-generation-review-pipeline.md)
 - [Plan 6: admin console](plans/2026-11-16-admin-console.md)
 - [Plan 7: app học](plans/2026-11-16-study-app.md)
+- [Thứ tự thực thi còn lại](plans/2026-11-16-remaining-work.md)

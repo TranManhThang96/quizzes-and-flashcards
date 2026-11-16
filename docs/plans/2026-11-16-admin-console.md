@@ -10,7 +10,32 @@
 
 **Spec:** `docs/specs/2026-11-16-platform-upgrade-design.md` (mục 8.1–8.5).
 
-**Prerequisite:** plan `2026-11-16-generation-review-pipeline.md` (API candidate/commit/check-duplicate).
+**Prerequisite:** plan `2026-11-16-generation-review-pipeline.md` **đã xong** (candidate/commit/check-duplicate + `GET /api/admin/overview`).
+
+## Trạng thái thực thi (2026-11-16)
+
+Nhánh `feat/platform-upgrade`. Task 1 đã xong ở commit `76fd09d`; **bắt đầu từ Task 2**.
+
+| Task | Trạng thái |
+|---|---|
+| 1. API tổng quan | ✅ xong (`76fd09d`) |
+| 2. Token + primitive | ⬜ chưa |
+| 3. DataTable | ⬜ chưa |
+| 4. Modal/drawer/toast/palette | ⬜ chưa |
+| 5. Admin shell | ⬜ chưa |
+| 6. Overview/topics/users | ⬜ chưa |
+| 7. Items/drafts | ⬜ chưa |
+| 8. Sources + review modal | ⬜ chưa |
+| 9. Exams | ⬜ chưa |
+| 10. E2E/docs | ⬜ chưa |
+
+Chạy kiểm tra sau mỗi task:
+
+```bash
+pnpm --dir web run typecheck
+pnpm --dir web test
+pnpm --dir web run check:contract
+```
 
 ## Global Constraints
 
@@ -33,6 +58,9 @@
 ---
 
 ### Task 1: API tổng quan admin
+
+> **ĐÃ XONG — commit `76fd09d`.** Không làm lại. Đọc `OverviewOut` trong
+> `backend/app/admin/overview.py` để biết shape, rồi chuyển sang Task 2.
 
 **Files:**
 - Create: `backend/app/admin/overview.py`
@@ -154,6 +182,7 @@ git commit -m "feat(admin): overview endpoint for the console dashboard"
 - Create: `web/src/components/ui/badge.tsx`
 - Create: `web/src/components/ui/field.tsx`
 - Create: `web/src/components/ui/progress.tsx`
+- Create: `web/src/components/ui/charts.tsx`
 - Create: `web/src/lib/status.ts`
 - Modify: `web/src/lib/contrast.test.ts`
 - Test: `web/src/lib/status.test.ts`
@@ -161,6 +190,7 @@ git commit -m "feat(admin): overview endpoint for the console dashboard"
 **Interfaces:**
 - Produces: `IconName` union + `<Icon name size className />`.
 - Produces: `<Button variant size loading icon />`, `<Badge tone>`, `<Field>`, `<Input>`, `<Select>`, `<Textarea>`, `<Switch>`, `<ProgressBar value>`, `<ProgressRing value size>`.
+- Produces: `BarChart` và `Sparkline` trong `components/ui/charts.tsx` (dùng token, SVG thuần).
 - Produces: `statusBadge(status)`, `levelBadge(level)`, `kindLabel(kind)` trong `lib/status.ts`.
 
 - [ ] **Step 1: Viết test logic badge**
@@ -266,6 +296,28 @@ export type IconName = keyof typeof PATHS;
 
 `Button` giữ variant cũ, thêm `size: "sm" | "md" | "lg"`, `loading` hiện spinner SVG và `disabled`. `Badge` tone `ok|warn|danger|muted|accent`. `Field` nhận `label, hint, error, id`; input/select/textarea nhận `invalid` và `aria-describedby`.
 
+`charts.tsx` tối thiểu:
+
+```tsx
+export function BarChart({ data, height = 140 }: { data: { date: string; reviews: number }[]; height?: number }) {
+  const max = Math.max(1, ...data.map((d) => d.reviews));
+  return (
+    <svg viewBox={`0 0 ${Math.max(320, data.length * 24)} ${height}`} role="img" className="w-full">
+      {data.map((d, i) => {
+        const h = (d.reviews / max) * (height - 24);
+        return <rect key={d.date} x={i * 24 + 4} y={height - 20 - h} width={16} height={h} rx={3} className="fill-accent" />;
+      })}
+    </svg>
+  );
+}
+
+export function Sparkline({ values }: { values: number[] }) {
+  const max = Math.max(1, ...values);
+  const points = values.map((v, i) => `${i * 10},${20 - (v / max) * 18}`).join(" ");
+  return <svg viewBox="0 0 100 22" className="h-6 w-24" aria-hidden><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
+}
+```
+
 - [ ] **Step 5: Cập nhật contrast test**
 
 Thêm các cặp: `["fg","surface-2"]`, `["muted","surface-2"]`, `["fg","ok-soft"]`, `["fg","warn-soft"]`, `["fg","danger-soft"]`. Với admin token, test đọc `.admin` block và lặp lại các cặp chính. Nếu cặp nào dưới 4.5, chỉnh màu token cho đạt.
@@ -365,13 +417,15 @@ git commit -m "feat(admin): shared data table, toolbar and pagination"
 - Test: `web/src/lib/command.test.ts`
 - Create: `web/src/components/admin/CommandPalette.tsx`
 - Create: `web/src/hooks/useTheme.ts`
+- Create: `web/src/components/ui/ThemeToggle.tsx`
 - Modify: `web/src/main.tsx`
 
 **Interfaces:**
 - `useConfirm(): (opts: {title, body?, confirmLabel?, tone?}) => Promise<boolean>`.
 - `useToast(): {show(message, tone?)}`.
 - `Command` = `{id, label, hint?, group, icon?, run: () => void}`; `filterCommands(commands, query): Command[]`.
-- `useTheme(): {theme: "light"|"dark"|"system", setTheme}`.
+- `useTheme(): {theme: "light"|"dark"|"system", resolved: "light"|"dark", setTheme}`.
+- `<ThemeToggle />` dùng `useTheme`; Plan C tái sử dụng, không tạo lại.
 
 - [ ] **Step 1: Viết test lọc lệnh**
 
@@ -451,7 +505,7 @@ Bọc trong `main.tsx`:
 
 `CommandPalette` đăng ký `keydown` toàn cục `(e.metaKey || e.ctrlKey) && e.key === "k"`, mở `Modal`, input tự focus, `aria-activedescendant`, mũi tên đổi index, Enter chạy. Danh sách lệnh lấy từ `useNavigate()` (7 route admin + khu học) và callback mở drawer tạo nguồn (truyền qua context hoặc custom event `admin:new-source`).
 
-`useTheme` đọc `localStorage["theme"] ?? "system"`, áp `document.documentElement.classList.toggle("dark", resolved)`, lắng nghe `matchMedia("(prefers-color-scheme: dark)")` khi `system`.
+`useTheme` đọc `localStorage["theme"] ?? "system"`, trả thêm `resolved`, áp `document.documentElement.classList.toggle("dark", resolved)`, lắng nghe `matchMedia("(prefers-color-scheme: dark)")` khi `system`. `ThemeToggle` là nút icon `sun`/`moon` với `aria-label` rõ.
 
 - [ ] **Step 6: Chạy test + typecheck**
 
@@ -476,10 +530,23 @@ git commit -m "feat(admin): dialogs, drawer, toasts, confirm and command palette
 - Create: `web/src/components/admin/Topbar.tsx`
 - Rewrite: `web/src/components/AdminLayout.tsx`
 - Modify: `web/src/routes.tsx` (nếu cần thêm route)
+- Modify: `web/src/api/endpoints.ts`, `web/src/api/types.ts`
 
 **Interfaces:**
 - `NAV_GROUPS: {label: string, items: {to, label, icon: IconName, end?: boolean}[]}[]`.
 - `AdminLayout` render `.admin` scope, sidebar 240px, topbar 56px, `<Outlet />` trong `<main className="mx-auto w-full max-w-[1600px] px-6 py-6">`.
+
+- [ ] **Step 0: Thêm client tổng quan**
+
+```ts
+// endpoints.ts
+overview: () => api.get<AdminOverview>("/api/admin/overview"),
+
+// types.ts
+export type AdminOverview = Res<"/api/admin/overview", "get">;
+```
+
+Task 6 dùng lại method này; đừng thêm lần hai.
 
 - [ ] **Step 1: Khai báo nav**
 
@@ -538,11 +605,9 @@ git commit -m "feat(admin): console shell with grouped navigation and topbar"
 - `adminApi.overview()` → type `AdminOverview` từ OpenAPI.
 - `adminApi.items` giữ nguyên.
 
-- [ ] **Step 1: Thêm endpoint client**
+- [ ] **Step 1: Xác nhận endpoint client**
 
-```ts
-overview: () => api.get<AdminOverview>("/api/admin/overview"),
-```
+`adminApi.overview()` và type `AdminOverview` đã được thêm ở Task 5 Step 0. Nếu Task 5 chưa làm, thêm đúng hai dòng đó trước khi dựng Overview.
 
 - [ ] **Step 2: Overview**
 
