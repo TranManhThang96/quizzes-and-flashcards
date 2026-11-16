@@ -110,6 +110,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/items/check-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Duplicate */
+        post: operations["check_duplicate_api_admin_items_check_duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/items/{item_id}": {
         parameters: {
             query?: never;
@@ -786,6 +803,36 @@ export interface components {
             /** Skipped */
             skipped: components["schemas"]["SkippedOut"][];
         };
+        /** DuplicateIn */
+        DuplicateIn: {
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /** Exclude Item Id */
+            exclude_item_id?: number | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "flashcard" | "vocab" | "question";
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "expert";
+            /** Topic Id */
+            topic_id: number;
+        };
+        /** DuplicateOut */
+        DuplicateOut: {
+            /** Blocking */
+            blocking: boolean;
+            /** Matches */
+            matches: {
+                [key: string]: unknown;
+            }[];
+        };
         /** ExamIn */
         ExamIn: {
             /** Build Config */
@@ -816,6 +863,11 @@ export interface components {
             content: {
                 [key: string]: unknown;
             };
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
             /**
              * Kind
              * @enum {string}
@@ -864,6 +916,11 @@ export interface components {
             content?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
             /** Level */
             level?: ("easy" | "medium" | "hard" | "expert") | null;
         };
@@ -1581,6 +1638,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_duplicate_api_admin_items_check_duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DuplicateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateOut"];
                 };
             };
             /** @description Validation Error */

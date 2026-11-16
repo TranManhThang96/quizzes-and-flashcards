@@ -20,6 +20,42 @@ from app.users import (
 )
 
 
+async def backfill_embeddings(settings: Settings, limit: int) -> int:
+    from sqlalchemy import select
+
+    from app.embeddings import EmbeddingError, OpenAiEmbeddings
+    from app.models import Item
+
+    if not settings.embedding_model:
+        print("QUIZZ_EMBEDDING_MODEL chưa đặt", file=sys.stderr)
+        return 1
+    embedder = OpenAiEmbeddings(settings)
+    engine = make_engine(settings.database_url)
+    try:
+        async with make_sessionmaker(engine)() as session:
+            items = list(
+                (
+                    await session.execute(
+                        select(Item).where(Item.embedding.is_(None)).limit(limit)
+                    )
+                ).scalars()
+            )
+            for start in range(0, len(items), 64):
+                batch = items[start : start + 64]
+                try:
+                    vectors = await embedder.embed([item.content_key for item in batch])
+                except EmbeddingError as exc:
+                    print(f"Backfill dừng: {exc}", file=sys.stderr)
+                    return 1
+                for item, vector in zip(batch, vectors, strict=True):
+                    item.embedding = vector
+            await session.commit()
+    finally:
+        await engine.dispose()
+    print(f"Đã tính embedding cho {len(items)} item")
+    return 0
+
+
 async def create_admin(settings: Settings, username: str, password: str) -> None:
     engine = make_engine(settings.database_url)
     try:
@@ -37,6 +73,10 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     admin = sub.add_parser("create-admin", help="Create an administrator account")
     admin.add_argument("--username", required=True)
+    backfill = sub.add_parser(
+        "backfill-embeddings", help="Fill missing item embeddings"
+    )
+    backfill.add_argument("--limit", type=int, default=500)
     args = parser.parse_args(argv)
 
     # Same normalisation the login endpoint applies, so the stored name is
@@ -54,6 +94,9 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+    if args.command == "backfill-embeddings":
+        return asyncio.run(backfill_embeddings(Settings(), args.limit))
+
     try:
         asyncio.run(create_admin(Settings(), username, password))
     except UsernameTaken:

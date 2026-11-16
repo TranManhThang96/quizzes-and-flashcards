@@ -421,6 +421,79 @@
         "title": "CommitOut",
         "type": "object"
       },
+      "DuplicateIn": {
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "exclude_item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude Item Id"
+          },
+          "kind": {
+            "enum": [
+              "flashcard",
+              "vocab",
+              "question"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "expert"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_id",
+          "level",
+          "kind",
+          "content"
+        ],
+        "title": "DuplicateIn",
+        "type": "object"
+      },
+      "DuplicateOut": {
+        "properties": {
+          "blocking": {
+            "title": "Blocking",
+            "type": "boolean"
+          },
+          "matches": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Matches",
+            "type": "array"
+          }
+        },
+        "required": [
+          "matches",
+          "blocking"
+        ],
+        "title": "DuplicateOut",
+        "type": "object"
+      },
       "ExamIn": {
         "properties": {
           "build_config": {
@@ -503,6 +576,11 @@
             "additionalProperties": true,
             "title": "Content",
             "type": "object"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
           },
           "kind": {
             "enum": [
@@ -606,6 +684,11 @@
               }
             ],
             "title": "Content"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
           },
           "level": {
             "anyOf": [
@@ -2211,6 +2294,47 @@
           }
         },
         "summary": "Add Item",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/items/check-duplicate": {
+      "post": {
+        "operationId": "check_duplicate_api_admin_items_check_duplicate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Duplicate",
         "tags": [
           "admin"
         ]

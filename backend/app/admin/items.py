@@ -1,22 +1,26 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import require_admin
+from app.config import Settings
 from app.content import (
     Content,
     ItemStatus,
     Kind,
     Level,
     content_hash,
+    content_key,
     parse_content,
 )
 from app.db import get_db
+from app.dedupe import find_matches
+from app.embeddings import EmbeddingError
 from app.models import Exam, ExamItem, Item, Topic
 
 router = APIRouter(
@@ -29,11 +33,26 @@ class ItemIn(BaseModel):
     level: Level
     kind: Kind
     content: dict[str, Any]
+    force: bool = False
 
 
 class ItemPatch(BaseModel):
     level: Level | None = None
     content: dict[str, Any] | None = None
+    force: bool = False
+
+
+class DuplicateIn(BaseModel):
+    topic_id: int
+    level: Level
+    kind: Kind
+    content: dict[str, Any]
+    exclude_item_id: int | None = None
+
+
+class DuplicateOut(BaseModel):
+    matches: list[dict[str, Any]]
+    blocking: bool
 
 
 class ItemOut(BaseModel):
@@ -85,6 +104,41 @@ async def _answer_is_locked(db: AsyncSession, item: Item) -> bool:
     return (await db.execute(stmt)).scalar_one() > 0
 
 
+async def _embedding_or_none(request: Request, key: str) -> list[float] | None:
+    embedder = getattr(request.app.state, "embedder", None)
+    if embedder is None:
+        return None
+    try:
+        return (await embedder.embed([key]))[0]
+    except EmbeddingError:
+        return None
+
+
+async def _duplicate_state(
+    request: Request,
+    db: AsyncSession,
+    *,
+    topic_id: int,
+    kind: str,
+    key: str,
+    digest: str,
+    exclude_item_id: int | None = None,
+) -> tuple[list[float] | None, list[Any]]:
+    settings: Settings = request.app.state.settings
+    embedding = await _embedding_or_none(request, key)
+    matches = await find_matches(
+        db,
+        kind=kind,
+        topic_id=topic_id,
+        key=key,
+        content_hash_value=digest,
+        embedding=embedding,
+        exclude_item_id=exclude_item_id,
+        settings=settings,
+    )
+    return embedding, matches
+
+
 @router.get("", response_model=list[ItemOut])
 async def list_items(
     status: ItemStatus | None = None,
@@ -107,22 +161,66 @@ async def list_items(
     return list((await db.execute(stmt)).scalars())
 
 
+@router.post("/check-duplicate", response_model=DuplicateOut)
+async def check_duplicate(
+    body: DuplicateIn, request: Request, db: AsyncSession = Depends(get_db)
+) -> DuplicateOut:
+    parsed = _validated(body.kind, body.content)
+    key = content_key(body.kind, parsed)
+    digest = content_hash(body.kind, parsed)
+    _, matches = await _duplicate_state(
+        request,
+        db,
+        topic_id=body.topic_id,
+        kind=body.kind,
+        key=key,
+        digest=digest,
+        exclude_item_id=body.exclude_item_id,
+    )
+    return DuplicateOut(
+        matches=[match.as_dict() for match in matches],
+        blocking=any(match.blocking for match in matches),
+    )
+
+
 @router.get("/{item_id}", response_model=ItemOut)
 async def get_item(item_id: int, db: AsyncSession = Depends(get_db)) -> Item:
     return await _get_item(db, item_id)
 
 
 @router.post("", response_model=ItemOut, status_code=201)
-async def add_item(body: ItemIn, db: AsyncSession = Depends(get_db)) -> Item:
+async def add_item(
+    body: ItemIn, request: Request, db: AsyncSession = Depends(get_db)
+) -> Item:
     if await db.get(Topic, body.topic_id) is None:
         raise HTTPException(status_code=404, detail="Topic not found")
     parsed = _validated(body.kind, body.content)
+    key = content_key(body.kind, parsed)
+    digest = content_hash(body.kind, parsed)
+    embedding, matches = await _duplicate_state(
+        request, db, topic_id=body.topic_id, kind=body.kind, key=key, digest=digest
+    )
+    if any(match.blocking for match in matches):
+        raise HTTPException(
+            status_code=409, detail="This content already exists in the topic"
+        )
+    warnings = [match for match in matches if not match.blocking]
+    if warnings and not body.force:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Similar items found",
+                "matches": [match.as_dict() for match in warnings],
+            },
+        )
     item = Item(
         topic_id=body.topic_id,
         level=body.level,
         kind=body.kind,
         content=parsed.model_dump(),
-        content_hash=content_hash(body.kind, parsed),
+        content_hash=digest,
+        content_key=key,
+        embedding=embedding,
     )
     db.add(item)
     try:
@@ -138,7 +236,10 @@ async def add_item(body: ItemIn, db: AsyncSession = Depends(get_db)) -> Item:
 
 @router.patch("/{item_id}", response_model=ItemOut)
 async def patch_item(
-    item_id: int, body: ItemPatch, db: AsyncSession = Depends(get_db)
+    item_id: int,
+    body: ItemPatch,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
 ) -> Item:
     item = await _get_item(db, item_id)
     if body.level is not None:
@@ -154,8 +255,34 @@ async def patch_item(
             raise HTTPException(
                 status_code=409, detail="The answer is locked by a published exam"
             )
+        key = content_key(item.kind, parsed)
+        digest = content_hash(item.kind, parsed)
+        embedding, matches = await _duplicate_state(
+            request,
+            db,
+            topic_id=item.topic_id,
+            kind=item.kind,
+            key=key,
+            digest=digest,
+            exclude_item_id=item.id,
+        )
+        if any(match.blocking for match in matches):
+            raise HTTPException(
+                status_code=409, detail="This content already exists in the topic"
+            )
+        warnings = [match for match in matches if not match.blocking]
+        if warnings and not body.force:
+            raise HTTPException(
+                status_code=422,
+                detail={
+                    "message": "Similar items found",
+                    "matches": [match.as_dict() for match in warnings],
+                },
+            )
         item.content = new_content
-        item.content_hash = content_hash(item.kind, parsed)
+        item.content_hash = digest
+        item.content_key = key
+        item.embedding = embedding
     try:
         await db.flush()
     except IntegrityError as exc:

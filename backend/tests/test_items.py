@@ -78,9 +78,16 @@ async def test_duplicate_content_is_rejected_after_normalisation(client, make_us
     assert (
         await client.post("/api/admin/items", json=payload(topic_id, "hello world"))
     ).status_code == 409
-    assert (
-        await client.post("/api/admin/items", json=payload(other_id, "hello world"))
-    ).status_code == 201
+    warned = await client.post(
+        "/api/admin/items", json=payload(other_id, "hello world")
+    )
+    assert warned.status_code == 422
+    assert warned.json()["detail"]["matches"][0]["same_topic"] is False
+    forced = await client.post(
+        "/api/admin/items",
+        json={**payload(other_id, "hello world"), "force": True},
+    )
+    assert forced.status_code == 201
 
     item_id = first.json()["id"]
     assert (await client.post(f"/api/admin/items/{item_id}/archive")).status_code == 200
@@ -139,3 +146,61 @@ async def test_deleting_a_topic_requires_no_items(client, make_user):
     assert (await client.delete(f"/api/admin/topics/{used}")).status_code == 409
     assert (await client.delete(f"/api/admin/topics/{empty}")).status_code == 204
     assert (await client.delete("/api/admin/topics/9999")).status_code == 404
+
+
+async def test_check_duplicate_returns_the_blocking_item(client, make_user):
+    await _admin(client, make_user)
+    topic_id = (await client.post("/api/admin/topics", json={"name": "Anh"})).json()[
+        "id"
+    ]
+    first = await client.post(
+        "/api/admin/items",
+        json={
+            "topic_id": topic_id,
+            "level": "easy",
+            "kind": "flashcard",
+            "content": {"front": "lãi kép", "back": "a"},
+        },
+    )
+    response = await client.post(
+        "/api/admin/items/check-duplicate",
+        json={
+            "topic_id": topic_id,
+            "level": "easy",
+            "kind": "flashcard",
+            "content": {"front": "LÃI KÉP", "back": "b"},
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["blocking"] is True
+    assert body["matches"][0]["item_id"] == first.json()["id"]
+    assert body["matches"][0]["source"] == "exact"
+
+
+async def test_check_duplicate_respects_the_excluded_item(client, make_user):
+    await _admin(client, make_user)
+    topic_id = (await client.post("/api/admin/topics", json={"name": "Toán"})).json()[
+        "id"
+    ]
+    first = await client.post(
+        "/api/admin/items",
+        json={
+            "topic_id": topic_id,
+            "level": "easy",
+            "kind": "flashcard",
+            "content": {"front": "đạo hàm", "back": "a"},
+        },
+    )
+    response = await client.post(
+        "/api/admin/items/check-duplicate",
+        json={
+            "topic_id": topic_id,
+            "level": "easy",
+            "kind": "flashcard",
+            "content": {"front": "đạo hàm", "back": "a"},
+            "exclude_item_id": first.json()["id"],
+        },
+    )
+    assert response.status_code == 200
+    assert response.json()["matches"] == []
