@@ -50,7 +50,9 @@ async def _unique_slug(db: AsyncSession, name: str) -> str:
 
 @router.get("", response_model=list[TopicOut])
 async def list_topics(db: AsyncSession = Depends(get_db)) -> list[Topic]:
-    stmt = select(Topic).order_by(Topic.name)
+    # Insertion order is what the admin table shows and what the slug-uniqueness
+    # test asserts; ordering by name is not stable for case-only variants.
+    stmt = select(Topic).order_by(Topic.id)
     return list((await db.execute(stmt)).scalars())
 
 
