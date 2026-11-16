@@ -32,3 +32,6 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 - [Plan 2: chủ đề, item, SRS, ôn tập, đề](plans/2026-11-03-topics-items-srs-exams.md)
 - [Plan 3: pipeline nội dung AI](plans/2026-11-03-ai-content-pipeline.md)
 - [Plan 4: SPA React và PWA](plans/2026-11-03-spa-pwa-frontend.md)
+- [Plan 5: pipeline sinh nội dung có duyệt](plans/2026-11-16-generation-review-pipeline.md)
+- [Plan 6: admin console](plans/2026-11-16-admin-console.md)
+- [Plan 7: app học](plans/2026-11-16-study-app.md)
