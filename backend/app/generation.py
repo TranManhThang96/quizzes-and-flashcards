@@ -1,18 +1,25 @@
-"""Sinh item nháp từ một nguồn: gọi LLM theo chunk rồi ghi vào bảng items."""
+"""Sinh candidate từ một nguồn: gọi LLM theo chunk, chưa ghi vào `items`."""
 
+import logging
 from collections.abc import Callable
 from datetime import datetime
 
 from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chunking import chunk_text, plan_chunks
+from app.config import Settings
 from app.content import Level, content_hash, parse_content
+from app.content import content_key as build_content_key
+from app.dedupe import find_matches
+from app.embeddings import EmbeddingError, Embeddings
 from app.llm import JsonLlm, generate_chunk
-from app.models import GenerationJob, Item, Source, Topic
+from app.models import GenerationCandidate, GenerationJob, Source, Topic
 
 Clock = Callable[[], datetime]
+log = logging.getLogger(__name__)
 
 
 class GenerationError(RuntimeError):
@@ -47,37 +54,82 @@ class JobParams(BaseModel):
         return {entry.level: entry.count for entry in self.levels}
 
 
-async def _insert_draft(
+async def _insert_candidate(
     session: AsyncSession,
     *,
-    topic_id: int,
-    source_id: int,
+    job_id: int,
     kind: str,
     level: str,
     content: dict[str, object],
 ) -> bool:
-    """Chèn một item draft, bỏ qua nếu nội dung đã có trong chủ đề.
+    """Chèn một candidate, bỏ qua nếu job đã có đúng nội dung đó.
 
-    Trùng được xử lý ở tầng DB (`ON CONFLICT DO NOTHING`) nên hai worker chạy
-    song song cũng không tạo bản ghi thứ hai; đây cũng là điều làm job retry
-    an toàn. Item `archived` vẫn giữ `content_hash` nên vẫn bị tính là trùng.
+    Trùng được xử lý ở tầng DB nên một job bị reclaim giữa đường chạy lại chunk
+    đầu vẫn không nhân đôi candidate.
     """
     parsed = parse_content(kind, content)
     statement = (
-        pg_insert(Item)
+        pg_insert(GenerationCandidate)
         .values(
-            topic_id=topic_id,
+            job_id=job_id,
             level=level,
             kind=kind,
             content=parsed.model_dump(),
-            status="draft",
+            content_key=build_content_key(kind, parsed),
             content_hash=content_hash(kind, parsed),
-            source_id=source_id,
         )
-        .on_conflict_do_nothing(index_elements=["topic_id", "content_hash"])
-        .returning(Item.id)
+        .on_conflict_do_nothing(index_elements=["job_id", "content_hash"])
+        .returning(GenerationCandidate.id)
     )
     return (await session.execute(statement)).scalar_one_or_none() is not None
+
+
+async def annotate_candidates(
+    session: AsyncSession,
+    job: GenerationJob,
+    *,
+    embedder: Embeddings | None,
+    settings: Settings,
+) -> None:
+    """Gắn embedding và điểm trùng cho mọi candidate còn `pending` của job."""
+    candidates = list(
+        (
+            await session.execute(
+                select(GenerationCandidate)
+                .where(GenerationCandidate.job_id == job.id)
+                .where(GenerationCandidate.status == "pending")
+                .order_by(GenerationCandidate.id)
+            )
+        ).scalars()
+    )
+    if not candidates:
+        return
+
+    if embedder is not None:
+        try:
+            vectors = await embedder.embed([c.content_key for c in candidates])
+            for candidate, vector in zip(candidates, vectors, strict=True):
+                candidate.embedding = vector
+        except EmbeddingError as exc:
+            # Dedupe is advisory: a gateway failure must not throw away work
+            # the admin can still review and save.
+            log.warning("Bỏ qua so khớp ngữ nghĩa: %s", exc)
+
+    for candidate in candidates:
+        matches = await find_matches(
+            session,
+            kind=candidate.kind,
+            topic_id=job.topic_id,
+            key=candidate.content_key,
+            content_hash_value=candidate.content_hash,
+            embedding=candidate.embedding,
+            settings=settings,
+        )
+        candidate.similar = [match.as_dict() for match in matches]
+        candidate.similarity = matches[0].similarity if matches else None
+        candidate.similarity_source = matches[0].source if matches else None
+        candidate.blocking = any(match.blocking for match in matches)
+    await session.commit()
 
 
 async def run_job(
@@ -85,19 +137,21 @@ async def run_job(
     job: GenerationJob,
     *,
     llm: JsonLlm,
+    embedder: Embeddings | None = None,
+    settings: Settings | None = None,
     now: Clock,
     chunk_chars: int = 8000,
 ) -> dict[str, int]:
-    """Chạy một job đã được claim; trả về `{"created": n, "skipped": m}`.
+    """Chạy một job đã claim; trả về tiến độ cuối cùng.
 
-    Mỗi chunk commit riêng và cập nhật `result` nên job bị thu hồi giữa đường
-    vẫn giữ được tiến độ; lần chạy sau sinh lại từ đầu nhưng mọi item đã có
-    (kể cả `archived`) đều bị tính là `skipped` thay vì tạo bản trùng.
+    Mỗi chunk commit riêng cùng `result`/`heartbeat_at`. Không có item nào được
+    tạo ở đây: admin phải commit candidate qua API duyệt.
     """
     try:
         params = JobParams.model_validate(job.params)
     except ValueError as exc:
         raise GenerationError(f"Tham số job không hợp lệ: {exc}") from exc
+
     source = await session.get(Source, job.source_id)
     topic = await session.get(Topic, job.topic_id)
     if source is None or topic is None:
@@ -107,8 +161,8 @@ async def run_job(
 
     chunks = chunk_text(source.text, chunk_chars)
     plan = plan_chunks(params.counts(), len(chunks))
-    created = 0
-    skipped = 0
+    generated = 0
+    duplicate_in_job = 0
     for chunk, counts in zip(chunks, plan, strict=True):
         if not counts:
             continue
@@ -120,18 +174,30 @@ async def run_job(
             counts=counts,
         )
         for entry in produced:
-            if await _insert_draft(
+            if await _insert_candidate(
                 session,
-                topic_id=job.topic_id,
-                source_id=job.source_id,
+                job_id=job.id,
                 kind=params.kind,
                 level=entry["level"],
                 content=entry["content"],
             ):
-                created += 1
+                generated += 1
             else:
-                skipped += 1
-        job.result = {"created": created, "skipped": skipped}
+                duplicate_in_job += 1
+        job.result = {
+            "generated": generated,
+            "duplicate_in_job": duplicate_in_job,
+            "chunks_failed": 0,
+        }
         job.heartbeat_at = now()
         await session.commit()
-    return {"created": created, "skipped": skipped}
+
+    if settings is not None:
+        await annotate_candidates(session, job, embedder=embedder, settings=settings)
+    job.result = {
+        "generated": generated,
+        "duplicate_in_job": duplicate_in_job,
+        "chunks_failed": 0,
+    }
+    await session.commit()
+    return dict(job.result)
