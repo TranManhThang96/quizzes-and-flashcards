@@ -128,6 +128,40 @@ async def login(client: AsyncClient, username: str, password: str) -> Response:
     )
 
 
+async def _make_user_for_login(
+    app: FastAPI, username: str, password: str, *, role: str = "user"
+) -> None:
+    async with app.state.sessionmaker() as session:
+        await create_user(session, username=username, password=password, role=role)
+        await session.commit()
+
+
+@pytest_asyncio.fixture
+async def admin_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    await _make_user_for_login(app, "root", "correct-horse", role="admin")
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url=ORIGIN,
+        headers={"origin": ORIGIN},
+    ) as client:
+        response = await login(client, "root", "correct-horse")
+        assert response.status_code == 200
+        yield client
+
+
+@pytest_asyncio.fixture
+async def user_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    await _make_user_for_login(app, "reader", "correct-horse")
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url=ORIGIN,
+        headers={"origin": ORIGIN},
+    ) as client:
+        response = await login(client, "reader", "correct-horse")
+        assert response.status_code == 200
+        yield client
+
+
 @pytest_asyncio.fixture
 async def make_topic(app: FastAPI) -> Callable[..., Awaitable[Topic]]:
     async def _make(name: str = "Topic") -> Topic:

@@ -197,6 +197,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/jobs/{job_id}/candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Candidates */
+        get: operations["list_candidates_api_admin_jobs__job_id__candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/jobs/{job_id}/candidates/{candidate_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Discard Candidate */
+        delete: operations["discard_candidate_api_admin_jobs__job_id__candidates__candidate_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Candidate */
+        patch: operations["patch_candidate_api_admin_jobs__job_id__candidates__candidate_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/jobs/{job_id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Commit */
+        post: operations["commit_api_admin_jobs__job_id__commit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/sources": {
         parameters: {
             query?: never;
@@ -660,6 +712,80 @@ export interface components {
              */
             prefer_weak: boolean;
         };
+        /** CandidateOut */
+        CandidateOut: {
+            /** Blocking */
+            blocking: boolean;
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /** Content Hash */
+            content_hash: string;
+            /** Id */
+            id: number;
+            /** Job Id */
+            job_id: number;
+            /** Kind */
+            kind: string;
+            /** Level */
+            level: string;
+            /** Similar */
+            similar: components["schemas"]["SimilarOut"][];
+            /** Similarity */
+            similarity: number | null;
+            /** Status */
+            status: string;
+        };
+        /** CandidatePatch */
+        CandidatePatch: {
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /** Level */
+            level?: ("easy" | "medium" | "hard" | "expert") | null;
+        };
+        /** CommitIn */
+        CommitIn: {
+            /** Items */
+            items: components["schemas"]["CommitItem"][];
+            /**
+             * Publish
+             * @default false
+             */
+            publish: boolean;
+        };
+        /** CommitItem */
+        CommitItem: {
+            /** Candidate Id */
+            candidate_id: number;
+            /** Content */
+            content?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Include
+             * @default true
+             */
+            include: boolean;
+            /** Level */
+            level?: ("easy" | "medium" | "hard" | "expert") | null;
+        };
+        /** CommitOut */
+        CommitOut: {
+            /** Items */
+            items: components["schemas"]["ItemOut"][];
+            /** Saved */
+            saved: number;
+            /** Skipped */
+            skipped: components["schemas"]["SkippedOut"][];
+        };
         /** ExamIn */
         ExamIn: {
             /** Build Config */
@@ -754,12 +880,19 @@ export interface components {
             /** Attempts */
             attempts: number;
             /**
+             * Candidate Count
+             * @default 0
+             */
+            candidate_count: number;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             /** Error */
             error: string | null;
+            /** Finished At */
+            finished_at: string | null;
             /** Heartbeat At */
             heartbeat_at: string | null;
             /** Id */
@@ -772,6 +905,8 @@ export interface components {
             result: {
                 [key: string]: unknown;
             } | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
             /** Source Id */
             source_id: number;
             /** Status */
@@ -883,6 +1018,40 @@ export interface components {
             lapses: number;
             /** Reps */
             reps: number;
+        };
+        /** SimilarOut */
+        SimilarOut: {
+            /** Blocking */
+            blocking: boolean;
+            /** Item Id */
+            item_id: number;
+            /** Kind */
+            kind: string;
+            /** Level */
+            level: string;
+            /** Same Topic */
+            same_topic: boolean;
+            /** Similarity */
+            similarity: number;
+            /** Source */
+            source: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+        };
+        /** SkippedOut */
+        SkippedOut: {
+            /** Candidate Id */
+            candidate_id: number;
+            /** Item Id */
+            item_id?: number | null;
+            /** Reason */
+            reason: string;
         };
         /** SourceListOut */
         SourceListOut: {
@@ -1637,6 +1806,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_candidates_api_admin_jobs__job_id__candidates_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "saved" | "discarded") | null;
+            };
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_candidate_api_admin_jobs__job_id__candidates__candidate_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+                candidate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_candidate_api_admin_jobs__job_id__candidates__candidate_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+                candidate_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CandidatePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_api_admin_jobs__job_id__commit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommitOut"];
                 };
             };
             /** @description Validation Error */

@@ -5,14 +5,14 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import require_admin
 from app.config import Settings
 from app.db import get_db
 from app.generation import JobParams
-from app.models import GenerationJob, Source, Topic, User
+from app.models import GenerationCandidate, GenerationJob, Source, Topic, User
 
 router = APIRouter(
     prefix="/api/admin/jobs", tags=["admin"], dependencies=[Depends(require_admin)]
@@ -40,6 +40,9 @@ class JobOut(BaseModel):
     error: str | None
     heartbeat_at: datetime | None
     created_at: datetime
+    finished_at: datetime | None
+    reviewed_at: datetime | None
+    candidate_count: int = 0
 
 
 @router.get("", response_model=list[JobOut])
@@ -48,7 +51,7 @@ async def list_jobs(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     db: AsyncSession = Depends(get_db),
-) -> list[GenerationJob]:
+) -> list[JobOut]:
     statement = (
         select(GenerationJob)
         .order_by(GenerationJob.id.desc())
@@ -57,15 +60,37 @@ async def list_jobs(
     )
     if status is not None:
         statement = statement.where(GenerationJob.status == status)
-    return list((await db.execute(statement)).scalars())
+    jobs = list((await db.execute(statement)).scalars())
+    if not jobs:
+        return []
+    counts = dict(
+        (
+            await db.execute(
+                select(GenerationCandidate.job_id, func.count())
+                .where(GenerationCandidate.job_id.in_([job.id for job in jobs]))
+                .group_by(GenerationCandidate.job_id)
+            )
+        ).all()
+    )
+    return [
+        JobOut.model_validate(job).model_copy(
+            update={"candidate_count": counts.get(job.id, 0)}
+        )
+        for job in jobs
+    ]
 
 
 @router.get("/{job_id}", response_model=JobOut)
-async def get_job(job_id: int, db: AsyncSession = Depends(get_db)) -> GenerationJob:
+async def get_job(job_id: int, db: AsyncSession = Depends(get_db)) -> JobOut:
     job = await db.get(GenerationJob, job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found")
-    return job
+    count = await db.scalar(
+        select(func.count())
+        .select_from(GenerationCandidate)
+        .where(GenerationCandidate.job_id == job.id)
+    )
+    return JobOut.model_validate(job).model_copy(update={"candidate_count": count or 0})
 
 
 @router.post("", response_model=JobOut, status_code=201)
