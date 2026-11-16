@@ -71,7 +71,12 @@ def clean_db(migrated_database: None) -> None:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(database_url=TEST_DB_URL, app_origin=ORIGIN, environment="prod")
+    return Settings(
+        database_url=TEST_DB_URL,
+        app_origin=ORIGIN,
+        environment="prod",
+        generation_enabled=False,
+    )
 
 
 @pytest_asyncio.fixture

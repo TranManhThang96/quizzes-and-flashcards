@@ -23,25 +23,15 @@ services:
       QUIZZ_ENVIRONMENT: ${QUIZZ_ENVIRONMENT:-prod}
       QUIZZ_COOKIE_SECURE: ${QUIZZ_COOKIE_SECURE:-true}
       QUIZZ_APP_TIMEZONE: ${QUIZZ_APP_TIMEZONE:-Asia/Ho_Chi_Minh}
+      # Generation runs inside this process now; the gateway lives here too.
+      QUIZZ_LLM_BASE_URL: ${QUIZZ_LLM_BASE_URL:?set QUIZZ_LLM_BASE_URL in deploy/.env}
+      QUIZZ_LLM_API_KEY: ${QUIZZ_LLM_API_KEY:?set QUIZZ_LLM_API_KEY in deploy/.env}
+      QUIZZ_LLM_MODEL: ${QUIZZ_LLM_MODEL:?set QUIZZ_LLM_MODEL in deploy/.env}
+      QUIZZ_EMBEDDING_MODEL: ${QUIZZ_EMBEDDING_MODEL:-}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?read the shared-net gateway, see deploy/.env.example}
     ports:
       # Loopback only: the host nginx is the single public entry point.
       - "127.0.0.1:8000:8000"
-    networks: [shared]
-
-  worker:
-    build: ../backend
-    image: ${BACKEND_IMAGE:-quizz-backend}
-    restart: unless-stopped
-    # Same image as `api`, different process. No published port: it only talks
-    # to shared-postgres and the LLM gateway.
-    command: ["python", "-m", "app.worker"]
-    environment:
-      QUIZZ_DATABASE_URL: postgresql+psycopg://${DB_USER:?set DB_USER in deploy/.env}:${DB_PASSWORD:?set DB_PASSWORD in deploy/.env}@shared-postgres:5432/${DB_NAME:-quizz}
-      QUIZZ_ENVIRONMENT: ${QUIZZ_ENVIRONMENT:-prod}
-      QUIZZ_LLM_BASE_URL: ${QUIZZ_LLM_BASE_URL:?set QUIZZ_LLM_BASE_URL in deploy/.env}
-      QUIZZ_LLM_API_KEY: ${QUIZZ_LLM_API_KEY:?set QUIZZ_LLM_API_KEY in deploy/.env}
-      QUIZZ_LLM_MODEL: ${QUIZZ_LLM_MODEL:?set QUIZZ_LLM_MODEL in deploy/.env}
     networks: [shared]
 
   web:

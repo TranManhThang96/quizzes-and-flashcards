@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import utcnow
 from app.models import GenerationJob
 
 Clock = Callable[[], datetime]
@@ -88,12 +89,15 @@ async def finish(
     status: str,
     result: dict[str, Any] | None = None,
     error: str | None = None,
+    now: Clock = utcnow,
 ) -> bool:
     """Ghi trạng thái cuối; chỉ áp dụng cho job đang `running`."""
     job = await session.get(GenerationJob, job_id)
     if job is None or job.status != "running":
         return False
     job.status = status
+    if status in ("succeeded", "failed"):
+        job.finished_at = now()
     if result is not None:
         job.result = result
     if error is not None:

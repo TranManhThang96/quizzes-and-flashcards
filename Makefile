@@ -35,7 +35,7 @@ export QUIZZ_ADMIN_PASSWORD := $(ADMIN_PASSWORD)
 endif
 
 .PHONY: help install hooks install-e2e db-check db-shell reset-db \
-	migrate admin api worker web build-web preview test test-backend test-web \
+	migrate admin api web build-web preview test test-backend test-web \
 	check check-backend check-web e2e openapi precommit db-extensions
 
 help:
@@ -48,7 +48,6 @@ help:
 	@echo "  make admin         tạo tài khoản admin (ADMIN_USER, ADMIN_PASSWORD tuỳ chọn)"
 	@echo "  make api           chạy FastAPI ở 127.0.0.1:$(APP_PORT)"
 	@echo "  make web           chạy Vite ở $(APP_ORIGIN)"
-	@echo "  make worker        chạy worker sinh nội dung"
 	@echo ""
 	@echo "  make test          test backend + web"
 	@echo "  make check         lint/typecheck/build backend + web"
@@ -103,16 +102,14 @@ admin: db-check
 api: export QUIZZ_APP_ORIGIN := $(APP_ORIGIN)
 api: export QUIZZ_ENVIRONMENT := dev
 api: export QUIZZ_COOKIE_SECURE := false
+# The gateway is optional locally: without one, a job fails with a clear
+# error instead of staying queued forever.
+api: export QUIZZ_LLM_BASE_URL ?= http://127.0.0.1:9/v1
+api: export QUIZZ_LLM_API_KEY ?= local
+api: export QUIZZ_LLM_MODEL ?= local
 api: db-check
 	cd backend && uv run uvicorn app.main:create_app --factory --reload \
 	  --host $(APP_HOST) --port $(APP_PORT)
-
-worker: export QUIZZ_ENVIRONMENT ?= dev
-worker: export QUIZZ_LLM_BASE_URL ?= http://127.0.0.1:9/v1
-worker: export QUIZZ_LLM_API_KEY ?= local
-worker: export QUIZZ_LLM_MODEL ?= local
-worker: db-check
-	cd backend && uv run python -m app.worker
 
 web:
 	pnpm --dir web run dev --host $(APP_HOST) --port $(WEB_PORT) --strictPort
