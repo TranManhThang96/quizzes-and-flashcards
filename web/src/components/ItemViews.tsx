@@ -57,7 +57,7 @@ export function ItemEditor({ item, onDone }: { item: AdminItem; onDone: () => vo
   const save = useMutation({
     mutationFn: () => {
       const content = JSON.parse(text) as Record<string, unknown>;
-      return adminApi.patchItem(item.id, { level, content });
+      return adminApi.patchItem(item.id, { level, content, force: false });
     },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: qk.admin.itemsAll });
