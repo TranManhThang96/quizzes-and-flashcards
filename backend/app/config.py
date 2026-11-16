@@ -30,6 +30,17 @@ class Settings(BaseSettings):
     url_timeout_seconds: float = Field(default=15.0, gt=0)
     url_max_redirects: int = Field(default=3, ge=0, le=10)
     max_job_items: int = Field(default=50, ge=1, le=500)
+    # Dedupe. An empty embedding model disables semantic matching and leaves
+    # trigram as the only similarity signal. The vector dimension is fixed by
+    # the migration; changing it needs a new migration.
+    embedding_model: str = ""
+    embedding_dim: int = Field(default=1536, ge=1)
+    embedding_timeout_seconds: float = Field(default=30.0, gt=0)
+    dup_block: float = Field(default=0.97, ge=0, le=1)
+    dup_warn: float = Field(default=0.92, ge=0, le=1)
+    dup_trgm: float = Field(default=0.85, ge=0, le=1)
+    generation_enabled: bool = True
+    runner_lock_key: int = 763001
     worker_poll_seconds: float = Field(default=2.0, gt=0)
     worker_heartbeat_seconds: float = Field(default=30.0, gt=0)
     worker_stale_seconds: float = Field(default=300.0, gt=0)

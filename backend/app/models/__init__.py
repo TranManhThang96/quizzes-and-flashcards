@@ -1,4 +1,5 @@
 from app.models.base import Base
+from app.models.candidate import GenerationCandidate
 from app.models.exam import AttemptAnswer, Exam, ExamAttempt, ExamItem
 from app.models.generation import GenerationJob
 from app.models.item import Item
@@ -13,6 +14,7 @@ __all__ = [
     "Exam",
     "ExamAttempt",
     "ExamItem",
+    "GenerationCandidate",
     "GenerationJob",
     "Item",
     "LoginAttempt",

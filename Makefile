@@ -36,13 +36,14 @@ endif
 
 .PHONY: help install hooks install-e2e db-check db-shell reset-db \
 	migrate admin api worker web build-web preview test test-backend test-web \
-	check check-backend check-web e2e openapi precommit
+	check check-backend check-web e2e openapi precommit db-extensions
 
 help:
 	@echo "Local development (app on the host, Postgres/Redis from the shared stack)"
 	@echo ""
 	@echo "  make install       cài backend (uv sync) và web (pnpm install)"
 	@echo "  make db-check      kiểm tra kết nối Postgres dùng chung + database test"
+	@echo "  make db-extensions cài pgvector + pg_trgm (một lần, cần superuser)"
 	@echo "  make migrate       chạy alembic upgrade head"
 	@echo "  make admin         tạo tài khoản admin (ADMIN_USER, ADMIN_PASSWORD tuỳ chọn)"
 	@echo "  make api           chạy FastAPI ở 127.0.0.1:$(APP_PORT)"
@@ -69,6 +70,16 @@ install-e2e:
 
 db-check:
 	cd backend && uv run python -m scripts.check_shared_db
+
+# One-time superuser bootstrap: pgvector + pg_trgm live in the `extensions`
+# schema so dropping `public` in tests does not remove them.
+db-extensions:
+	docker exec -i $(SHARED_PG_CONTAINER) psql -U postgres -v ON_ERROR_STOP=1 \
+	  -d $(DB_NAME) -v app_user=$(DB_USER) -v test_user=$(TEST_DB_USER) \
+	  -f - < deploy/extensions.sql
+	docker exec -i $(SHARED_PG_CONTAINER) psql -U postgres -v ON_ERROR_STOP=1 \
+	  -d $(TEST_DB_NAME) -v app_user=$(DB_USER) -v test_user=$(TEST_DB_USER) \
+	  -f - < deploy/extensions.sql
 
 db-shell:
 	docker exec -it $(SHARED_PG_CONTAINER) psql -U $(DB_USER) -d $(DB_NAME)

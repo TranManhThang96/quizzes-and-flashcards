@@ -1,12 +1,14 @@
 from datetime import datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
     String,
+    Text,
     UniqueConstraint,
     func,
 )
@@ -25,6 +27,18 @@ class Item(Base):
         UniqueConstraint("topic_id", "content_hash"),
         Index("ix_items_topic_status_level", "topic_id", "status", "level"),
         Index("ix_items_source_id", "source_id"),
+        Index(
+            "ix_items_content_key_trgm",
+            "content_key",
+            postgresql_using="gin",
+            postgresql_ops={"content_key": "gin_trgm_ops"},
+        ),
+        Index(
+            "ix_items_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -36,6 +50,10 @@ class Item(Base):
         String(16), default="draft", server_default="draft"
     )
     content_hash: Mapped[str] = mapped_column(String(64))
+    content_key: Mapped[str] = mapped_column(
+        Text, default="", server_default="", nullable=False
+    )
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(1536))
     # Nguồn sinh ra item (chỉ item do AI tạo mới có). RESTRICT: một nguồn đang
     # được item tham chiếu thì không xoá được, để giữ dấu vết xuất xứ.
     source_id: Mapped[int | None] = mapped_column(ForeignKey("sources.id"))
