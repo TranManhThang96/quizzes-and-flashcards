@@ -124,7 +124,7 @@ Smoke test cần stack đầy đủ (plan 2 và 3) và dùng nginx thật trong 
 - Học cần mạng. Không có hàng đợi offline, không đồng bộ.
 - Câu hỏi trong hàng đợi học có sẵn `answer`/`explanation` để client tự chấm. Vì kho nội dung dùng chung, người dùng đăng nhập có thể tra đáp án của câu nằm trong đề; API đề vẫn không gửi đáp án trước khi nộp. Chặn hẳn cần chấm câu hỏi ở server (ngoài phạm vi bản này).
 - Admin sửa item bằng JSON; chưa có form riêng cho từng `kind`.
-- Nộp bài đã được server chấm nhưng phản hồi bị mất: bấm nộp lại trả 409. Mở lại đề sẽ tạo attempt mới (server cho phép làm lại); bài cũ vẫn xem được từ tab Lịch sử của `/exams` qua `?attempt=`.
+- Nộp bài đã được server chấm nhưng phản hồi bị mất: lần nộp sau trả 409, runner tự tải kết quả đã lưu qua `GET /api/attempts/{id}` và hiện màn kết quả. Mở lại đề vẫn tạo attempt mới (server cho phép làm lại); bài cũ xem từ tab Lịch sử của `/exams` qua `?attempt=`.
 - Banner cài app chỉ hiện khi Chromium phát `beforeinstallprompt`; Safari iOS không có sự kiện này nên không thấy banner.
 - Hàng đợi duyệt hiện 50 nháp mới nhất, chưa phân trang.
 - Nút nghe phụ thuộc giọng có sẵn trên máy; máy không có giọng tiếng Anh thì nút không hiện. Chưa kiểm trên iOS Safari thật.

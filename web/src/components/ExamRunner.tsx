@@ -1,7 +1,7 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { userApi } from "../api/endpoints";
-import { messageFor } from "../api/errors";
+import { qk, userApi } from "../api/endpoints";
+import { ApiError, messageFor } from "../api/errors";
 import type { Attempt, AttemptItem } from "../api/types";
 import {
   answeredCount,
@@ -30,6 +30,7 @@ type SaveState = "saved" | "saving" | "failed";
  * client-side: the server returns `correct`, `answer`, `explanation` on submit.
  */
 export function ExamRunner({ title, initial, onLeave }: Props) {
+  const client = useQueryClient();
   const [attempt, setAttempt] = useState<Attempt>(initial);
   const [local, setLocal] = useState<Record<number, string>>({});
   const [saveState, setSaveState] = useState<Record<number, SaveState>>({});
@@ -53,6 +54,21 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
       setConfirmOpen(false);
       setGridOpen(false);
       setAttempt(graded);
+      void client.invalidateQueries({ queryKey: ["attempt", attempt.id] });
+      void client.invalidateQueries({ queryKey: qk.attempts });
+      void client.invalidateQueries({ queryKey: qk.exams });
+    },
+    onError: async (error) => {
+      // The server already graded this attempt (lost response, another tab):
+      // load the stored result instead of leaving the user on a 409.
+      if (error instanceof ApiError && error.kind === "conflict") {
+        const graded = await userApi.attempt(attempt.id);
+        setConfirmOpen(false);
+        setGridOpen(false);
+        setAttempt(graded);
+        void client.invalidateQueries({ queryKey: ["attempt", attempt.id] });
+        void client.invalidateQueries({ queryKey: qk.attempts });
+      }
     },
   });
 

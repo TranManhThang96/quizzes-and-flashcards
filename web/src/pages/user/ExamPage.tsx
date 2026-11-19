@@ -54,7 +54,7 @@ export default function ExamPage() {
   if (history.data) {
     return (
       <ExamRunner
-        key={history.data.id}
+        key={`${history.data.id}:${history.data.submitted_at ?? "open"}`}
         title={exam.data?.title ?? "Đề kiểm tra"}
         initial={history.data}
         onLeave={onLeave}

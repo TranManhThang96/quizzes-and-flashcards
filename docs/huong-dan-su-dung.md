@@ -48,7 +48,7 @@ lần để cài `pgvector` và `pg_trgm`.
 | **Ôn** (`/study`) | phiên ôn. Chip chủ đề/level giữ bộ lọc trên URL (`/study?topic_id=1&level=easy`); segmented **Tất cả / Câu sai** |
 | **Câu sai** (`/review-wrong`) | các câu từng trả lời sai và đã đến hạn (sai quay lại sau 10 phút) |
 | **Đề** (`/exams`) | hai tab **Có thể làm** (điểm cao nhất, số lần làm) và **Lịch sử** (mở lại bài đã nộp) |
-| **Từ vựng** (`/vocab`) | tìm từ (debounce 300ms), lọc chủ đề/level, bấm một từ để mở chi tiết + phát âm |
+| **Từ vựng** (`/vocab`) | tìm từ (debounce 300ms), lọc chủ đề/level, bấm một từ để mở chi tiết + phát âm. Tìm khớp nguyên văn trên headword và **phân biệt dấu**: gõ `kiên`, không phải `kien`; không tìm trong nghĩa |
 | **Thống kê** (`/stats`) | 7/30 ngày: lượt ôn, độ chính xác, chuỗi, đến hạn; biểu đồ cột + đường độ chính xác; heatmap 12 tuần; tiến độ chủ đề |
 
 Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Thống kê**. Tab Ôn hiện badge đỏ khi có câu sai đang chờ.

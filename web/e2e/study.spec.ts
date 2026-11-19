@@ -62,3 +62,11 @@ test("study session shows a summary", async ({ page, seed }) => {
   await expect(page.getByText(/1 thẻ ·/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Về hôm nay" }).last()).toBeVisible();
 });
+
+test("study honours a stored dark theme on a direct load", async ({ page, seed }) => {
+  await signIn(page, seed);
+  await page.evaluate(() => localStorage.setItem("theme", "dark"));
+  await page.goto(`/study?topic_id=${seed.topicId}&level=easy`);
+  await expect(page.getByText("1/2", { exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
