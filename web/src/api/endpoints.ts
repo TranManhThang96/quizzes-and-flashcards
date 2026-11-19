@@ -4,6 +4,7 @@ import type {
   AdminExamDetail,
   AdminExamSummary,
   AdminItem,
+  AdminOverview,
   AdminTopic,
   AdminUser,
   Attempt,
@@ -85,6 +86,8 @@ export const userApi = {
 };
 
 export const adminApi = {
+  overview: () => api.get<AdminOverview>("/api/admin/overview"),
+
   users: () => api.get<AdminUser[]>("/api/admin/users"),
   createUser: (body: Body<"/api/admin/users", "post">) =>
     api.post<AdminUser>("/api/admin/users", body),

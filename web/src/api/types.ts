@@ -47,6 +47,7 @@ export type ExamDetail = Res<"/api/exams/{exam_id}", "get">;
 export type Attempt = Res<"/api/attempts/{attempt_id}", "get">;
 export type AttemptItem = Attempt["items"][number];
 
+export type AdminOverview = Res<"/api/admin/overview", "get">;
 export type AdminItem = Res<"/api/admin/items", "get">[number];
 export type AdminExamSummary = Res<"/api/admin/exams", "get">[number];
 export type AdminExamDetail = Res<"/api/admin/exams/{exam_id}", "get">;
