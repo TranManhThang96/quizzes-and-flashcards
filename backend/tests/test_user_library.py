@@ -1,3 +1,9 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from app.config import Settings
+
+
 async def test_vocab_search_and_filters(user_client, make_topic, make_item):
     topic = await make_topic("Tiếng Anh")
     await make_item(
@@ -40,3 +46,10 @@ async def test_stats_series_fills_missing_days(user_client):
     assert len(body["days"]) == 7
     assert len(body["heatmap"]) == 84
     assert all(day["reviews"] >= 0 for day in body["days"])
+
+
+async def test_stats_series_ends_on_the_local_today(user_client):
+    body = (await user_client.get("/api/stats/series", params={"days": 7})).json()
+    today = datetime.now(ZoneInfo(Settings().app_timezone)).date().isoformat()
+    assert body["days"][-1]["date"] == today
+    assert body["heatmap"][-1]["date"] == today

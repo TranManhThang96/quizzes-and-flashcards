@@ -193,7 +193,7 @@ async def series(
         }
         out = []
         for offset in range(span):
-            date = (since + timedelta(days=offset)).date().isoformat()
+            date = (since + timedelta(days=offset)).astimezone(tz).date().isoformat()
             reviews, correct = by_day.get(date, (0, 0))
             out.append(DayPoint(date=date, reviews=reviews, correct=correct))
         return out
