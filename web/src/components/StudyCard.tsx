@@ -26,6 +26,8 @@ function list(content: Record<string, unknown>, key: string): string[] {
 function FlipCard({ card, busy, onGrade }: Props) {
   const [revealed, setRevealed] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
+  const dragStart = useRef<number | null>(null);
+  const [dragX, setDragX] = useState(0);
   const content = card.content;
   const isVocab = card.kind === "vocab";
 
@@ -36,8 +38,54 @@ function FlipCard({ card, busy, onGrade }: Props) {
     toggle.current?.focus();
   }, []);
 
+  const endDrag = () => {
+    if (dragStart.current === null) return;
+    const moved = dragX;
+    dragStart.current = null;
+    setDragX(0);
+    if (Math.abs(moved) >= 80 && !busy) onGrade(moved > 0 ? "good" : "again");
+  };
+
   return (
-    <div className="grid gap-4">
+    <div
+      className="relative grid gap-4"
+      style={{
+        transform: dragX === 0 ? undefined : `translateX(${dragX * 0.4}px)`,
+        touchAction: "pan-y",
+      }}
+      onPointerDown={(event) => {
+        if (!revealed || busy) return;
+        dragStart.current = event.clientX;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (dragStart.current === null) return;
+        setDragX(event.clientX - dragStart.current);
+      }}
+      onPointerUp={endDrag}
+      onPointerCancel={() => {
+        dragStart.current = null;
+        setDragX(0);
+      }}
+    >
+      {revealed ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-danger-soft px-3 py-1 text-sm font-medium text-danger"
+            style={{ opacity: dragX < -20 ? 1 : 0 }}
+          >
+            Lại
+          </span>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent"
+            style={{ opacity: dragX > 20 ? 1 : 0 }}
+          >
+            Được
+          </span>
+        </>
+      ) : null}
       <button
         ref={toggle}
         type="button"
@@ -83,6 +131,9 @@ function FlipCard({ card, busy, onGrade }: Props) {
       ) : (
         <Button onClick={() => setRevealed(true)}>Hiện đáp án</Button>
       )}
+      <p className="text-center text-xs text-muted">
+        1–4 chấm · Space lật · vuốt trái/phải
+      </p>
     </div>
   );
 }
