@@ -32,6 +32,7 @@ class TopicOut(BaseModel):
     id: int
     name: str
     slug: str
+    counts: dict[str, int] = Field(default_factory=dict)
 
 
 async def _unique_slug(db: AsyncSession, name: str) -> str:
@@ -49,11 +50,31 @@ async def _unique_slug(db: AsyncSession, name: str) -> str:
 
 
 @router.get("", response_model=list[TopicOut])
-async def list_topics(db: AsyncSession = Depends(get_db)) -> list[Topic]:
+async def list_topics(db: AsyncSession = Depends(get_db)) -> list[TopicOut]:
     # Insertion order is what the admin table shows and what the slug-uniqueness
     # test asserts; ordering by name is not stable for case-only variants.
-    stmt = select(Topic).order_by(Topic.id)
-    return list((await db.execute(stmt)).scalars())
+    topics = list((await db.execute(select(Topic).order_by(Topic.id))).scalars())
+    rows = await db.execute(
+        select(Item.topic_id, Item.status, func.count()).group_by(
+            Item.topic_id, Item.status
+        )
+    )
+    counts: dict[int, dict[str, int]] = {}
+    for topic_id, status, count in rows:
+        counts.setdefault(topic_id, {})[status] = count
+    return [
+        TopicOut(
+            id=topic.id,
+            name=topic.name,
+            slug=topic.slug,
+            counts={
+                "draft": counts.get(topic.id, {}).get("draft", 0),
+                "published": counts.get(topic.id, {}).get("published", 0),
+                "archived": counts.get(topic.id, {}).get("archived", 0),
+            },
+        )
+        for topic in topics
+    ]
 
 
 @router.post("", response_model=TopicOut, status_code=201)

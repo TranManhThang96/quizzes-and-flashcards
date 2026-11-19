@@ -1298,6 +1298,10 @@ export interface components {
         };
         /** TopicOut */
         TopicOut: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
             /** Id */
             id: number;
             /** Name */
@@ -1373,6 +1377,8 @@ export interface components {
             is_active?: boolean | null;
             /** Password */
             password?: string | null;
+            /** Role */
+            role?: ("admin" | "user") | null;
         };
         /** ValidationError */
         ValidationError: {

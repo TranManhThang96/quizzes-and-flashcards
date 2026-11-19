@@ -151,3 +151,12 @@ async def test_two_requests_for_the_same_new_name_give_one_201_and_one_409(
     assert sorted([first.status_code, second.status_code]) == [201, 409]
     rows = (await client.get("/api/admin/users")).json()
     assert [r["username"] for r in rows].count("bob") == 1
+
+
+async def test_admin_changes_a_role(client, make_user):
+    await _admin(client, make_user)
+    target = await make_user("alice", "correct-horse")
+
+    resp = await client.patch(f"/api/admin/users/{target.id}", json={"role": "admin"})
+
+    assert resp.status_code == 200 and resp.json()["role"] == "admin"

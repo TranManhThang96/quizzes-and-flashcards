@@ -52,3 +52,21 @@ async def test_blank_or_oversized_names_are_422(client, make_user):
 
     for payload in ({"name": ""}, {"name": "   "}, {"name": "x" * 121}):
         assert (await client.post("/api/admin/topics", json=payload)).status_code == 422
+
+
+async def test_topic_counts_by_status(admin_client, make_topic, make_item):
+    topic = await make_topic("Toán")
+    other = await make_topic("Văn")
+    await make_item(topic.id, status="draft")
+    await make_item(topic.id, status="published")
+    await make_item(topic.id, status="published")
+    await make_item(other.id, status="archived")
+
+    listed = (await admin_client.get("/api/admin/topics")).json()
+    by_id = {entry["id"]: entry for entry in listed}
+    assert by_id[topic.id]["counts"] == {
+        "draft": 1,
+        "published": 2,
+        "archived": 0,
+    }
+    assert by_id[other.id]["counts"] == {"draft": 0, "published": 0, "archived": 1}

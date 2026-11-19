@@ -1552,6 +1552,13 @@
       },
       "TopicOut": {
         "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1756,6 +1763,21 @@
               }
             ],
             "title": "Password"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "enum": [
+                  "admin",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           }
         },
         "title": "UserPatch",

@@ -39,6 +39,7 @@ class UserCreate(BaseModel):
 
 class UserPatch(BaseModel):
     is_active: bool | None = None
+    role: Literal["admin", "user"] | None = None
     password: str | None = Field(
         default=None, min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH
     )
@@ -85,11 +86,15 @@ async def patch_user(
         raise HTTPException(status_code=404, detail="User not found")
     if user.id == admin.id and body.is_active is False:
         raise HTTPException(status_code=409, detail="You cannot deactivate yourself")
+    if user.id == admin.id and body.role == "user":
+        raise HTTPException(status_code=409, detail="You cannot demote yourself")
 
     revoke_sessions = False
     if body.is_active is not None:
         user.is_active = body.is_active
         revoke_sessions = revoke_sessions or not body.is_active
+    if body.role is not None:
+        user.role = body.role
     if body.password is not None:
         user.password_hash = await asyncio.to_thread(hash_password, body.password)
         revoke_sessions = True
