@@ -7,48 +7,89 @@
   color-scheme: light dark;
   --bg: #f6f3ec;
   --surface: #ffffff;
+  --surface-2: #f1ede4;
   --fg: #1c1a16;
   --muted: #5a554a;
   --line: #d9d3c4;
+  --line-strong: #b9b09a;
   --accent: #1d5c47;
   --on-accent: #ffffff;
   --accent-soft: #dfeee7;
   --danger: #a8231b;
   --on-danger: #ffffff;
+  --danger-soft: #f8e3e0;
   --ok: #17663a;
+  --ok-soft: #e2f0e7;
   --warn: #7a4d00;
+  --warn-soft: #f6ead2;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #14130f;
     --surface: #1f1d18;
+    --surface-2: #26241e;
     --fg: #f1ede2;
     --muted: #b4ae9f;
     --line: #38352c;
+    --line-strong: #4a463a;
     --accent: #7fd1b0;
     --on-accent: #0c2a20;
     --accent-soft: #1f3a31;
     --danger: #ff8f86;
     --on-danger: #2b0805;
+    --danger-soft: #3d1d1a;
     --ok: #79d49a;
+    --ok-soft: #1c3327;
     --warn: #f0b45a;
+    --warn-soft: #3a2d18;
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14130f;
+  --surface: #1f1d18;
+  --surface-2: #26241e;
+  --fg: #f1ede2;
+  --muted: #b4ae9f;
+  --line: #38352c;
+  --line-strong: #4a463a;
+  --accent: #7fd1b0;
+  --on-accent: #0c2a20;
+  --accent-soft: #1f3a31;
+  --danger: #ff8f86;
+  --on-danger: #2b0805;
+  --danger-soft: #3d1d1a;
+  --ok: #79d49a;
+  --ok-soft: #1c3327;
+  --warn: #f0b45a;
+  --warn-soft: #3a2d18;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
   --color-on-danger: var(--on-danger);
+  --color-danger-soft: var(--danger-soft);
   --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
   --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
   --font-display: ui-serif, Georgia, "Times New Roman", serif;
   --font-sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
   --radius-card: 1.25rem;
