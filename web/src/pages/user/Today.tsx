@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { qk, userApi } from "../../api/endpoints";
 import { ProgressRing } from "../../components/app/ProgressRing";
+import { InstallBanner } from "../../components/app/InstallBanner";
 import { StreakStrip } from "../../components/app/StreakStrip";
 import { TopicProgress, type TopicRow } from "../../components/app/TopicProgress";
 import { Card, ErrorNote, LinkButton, Spinner } from "../../components/ui";
@@ -68,6 +69,7 @@ export default function Today() {
 
   return (
     <div className="grid gap-4">
+      <InstallBanner />
       <Card className="grid gap-4">
         <div className="flex items-center justify-between">
           <p className="text-sm font-medium text-muted">Tiến độ hôm nay</p>
