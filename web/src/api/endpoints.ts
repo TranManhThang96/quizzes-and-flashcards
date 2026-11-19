@@ -7,6 +7,7 @@ import type {
   AdminTopic,
   AdminUser,
   Attempt,
+  AttemptSummary,
   Body,
   ExamDetail,
   ExamPreview,
@@ -20,7 +21,9 @@ import type {
   Source,
   SourceListItem,
   Stats,
+  StatsSeries,
   TopicCard,
+  VocabPage,
 } from "./types";
 
 /** Query-key factory. One place, so invalidation never drifts from usage. */
@@ -28,6 +31,8 @@ export const qk = {
   me: ["me"] as const,
   topics: ["topics"] as const,
   stats: ["stats"] as const,
+  series: (days: number) => ["stats", "series", days] as const,
+  attempts: ["attempts"] as const,
   queue: (query: object) => ["queue", query] as const,
   wrong: ["wrong"] as const,
   exams: ["exams"] as const,
@@ -65,6 +70,12 @@ export const userApi = {
   answer: (body: Body<"/api/review/answer", "post">) =>
     api.post<Res<"/api/review/answer", "post">>("/api/review/answer", body),
   stats: () => api.get<Stats>("/api/stats"),
+  statsSeries: (days = 30) =>
+    api.get<StatsSeries>("/api/stats/series", { days }),
+  attempts: (query: Query<"/api/attempts"> = { limit: 50 }) =>
+    api.get<AttemptSummary[]>("/api/attempts", query),
+  attempt: (id: number) => api.get<Attempt>(`/api/attempts/${id}`),
+  vocab: (query: Query<"/api/vocab">) => api.get<VocabPage>("/api/vocab", query),
   exams: () => api.get<ExamSummary[]>("/api/exams"),
   exam: (id: number) => api.get<ExamDetail>(`/api/exams/${id}`),
   startAttempt: (examId: number) => api.post<Attempt>(`/api/exams/${examId}/attempts`),

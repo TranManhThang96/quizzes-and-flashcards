@@ -33,6 +33,12 @@ export type TopicCard = Res<"/api/topics", "get">[number];
 export type AdminTopic = Res<"/api/admin/topics", "get">[number];
 export type QueueCard = Res<"/api/study/queue", "get">[number];
 export type Stats = Res<"/api/stats", "get">;
+export type StatsSeries = Res<"/api/stats/series", "get">;
+export type SeriesDay = StatsSeries["days"][number];
+export type TopicStat = StatsSeries["topics"][number];
+export type AttemptSummary = Res<"/api/attempts", "get">[number];
+export type VocabPage = Res<"/api/vocab", "get">;
+export type VocabItem = VocabPage["items"][number];
 export type Grade = Body<"/api/review/answer", "post">["grade"];
 export type ReviewSource = NonNullable<Body<"/api/review/answer", "post">["source"]>;
 
