@@ -227,14 +227,14 @@ export function ItemTable({
     <div className="grid gap-3">
       <Toolbar search={search} onSearch={setSearch} placeholder="Tìm trong trang này…">
         {statusLocked ? null : (
-          <Select aria-label="Trạng thái" className="h-8 min-h-8 w-36 text-[12px]" value={status} onChange={(event) => reset(setStatus)(event.target.value)}>
+          <Select aria-label="Trạng thái" className="h-8 min-h-8 w-36! text-[12px]" value={status} onChange={(event) => reset(setStatus)(event.target.value)}>
             <option value="">Mọi trạng thái</option>
             <option value="draft">Nháp</option>
             <option value="published">Đã xuất bản</option>
             <option value="archived">Lưu trữ</option>
           </Select>
         )}
-        <Select aria-label="Chủ đề" className="h-8 min-h-8 w-40 text-[12px]" value={topicId} onChange={(event) => reset(setTopicId)(event.target.value)}>
+        <Select aria-label="Chủ đề" className="h-8 min-h-8 w-40! text-[12px]" value={topicId} onChange={(event) => reset(setTopicId)(event.target.value)}>
           <option value="">Mọi chủ đề</option>
           {topics.data?.map((topic) => (
             <option key={topic.id} value={topic.id}>
@@ -242,13 +242,13 @@ export function ItemTable({
             </option>
           ))}
         </Select>
-        <Select aria-label="Loại" className="h-8 min-h-8 w-32 text-[12px]" value={kind} onChange={(event) => reset(setKind)(event.target.value)}>
+        <Select aria-label="Loại" className="h-8 min-h-8 w-32! text-[12px]" value={kind} onChange={(event) => reset(setKind)(event.target.value)}>
           <option value="">Mọi loại</option>
           <option value="question">Trắc nghiệm</option>
           <option value="flashcard">Flashcard</option>
           <option value="vocab">Từ vựng</option>
         </Select>
-        <Select aria-label="Level" className="h-8 min-h-8 w-28 text-[12px]" value={level} onChange={(event) => reset(setLevel)(event.target.value)}>
+        <Select aria-label="Level" className="h-8 min-h-8 w-28! text-[12px]" value={level} onChange={(event) => reset(setLevel)(event.target.value)}>
           <option value="">Mọi level</option>
           {LEVELS.map((entry) => (
             <option key={entry}>{entry}</option>

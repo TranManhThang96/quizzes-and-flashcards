@@ -69,7 +69,18 @@ function ChartCard({ data, loading }: { data: AdminOverview["reviews_7d"]; loadi
         <h2 className="text-sm font-semibold">Hoạt động ôn tập</h2>
         <span className="text-[12px] text-muted">{total} lượt / 7 ngày</span>
       </div>
-      {loading ? <Skeleton className="h-36" /> : <BarChart data={data} />}
+      {loading ? (
+        <Skeleton className="h-36" />
+      ) : (
+        <>
+          <BarChart data={data} height={140} />
+          <div className="mt-1 flex justify-between text-[10px] text-muted">
+            {data.map((day) => (
+              <span key={day.date}>{day.date.slice(5)}</span>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

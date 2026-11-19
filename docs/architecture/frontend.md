@@ -15,8 +15,12 @@ web/
     api/                # schema.d.ts (sinh ra), errors, client, types, endpoints, status
     lib/                # logic thuần, có Vitest (dashboard, stats, studySummary, theme, install)
     auth/               # useMe, RequireAuth, RequireAdmin
-    components/         # ui.tsx, layout, StudyCard, ExamRunner, ExamBuilder, ItemViews, ...
-    components/ui/      # icon, badge, progress, charts, Drawer, Confirm, ThemeToggle
+    components/         # ui.tsx (barrel), layout, StudyCard, ExamRunner, ExamBuilder
+    components/ui/      # button, field, icon, badge, progress, charts, Modal, Drawer,
+                        # Confirm (+useConfirm), Toast (+useToast), ThemeToggle
+    components/admin/   # shell parts, DataTable, Toolbar, Pagination, ItemEditor/Drawer,
+                        # DuplicatePanel, SourceDrawer, JobForm, ReviewModal, CandidateEditor,
+                        # CommandPalette, ExamPreview
     components/app/     # AppHeader, TabBar, ProgressRing, StreakStrip, TopicProgress,
                         # SessionSummary, ScoreRing, Heatmap, TopicMastery, VocabSheet, InstallBanner
     hooks/              # useTheme, useInstallPrompt, useOnline, useSpeech, useLogout
@@ -58,7 +62,18 @@ Màu khai báo một lần trong `web/src/index.css`, dùng qua utility Tailwind
 
 Ngưỡng của test là 4.5:1 cho mọi cặp ở trên; thấp nhất hiện tại là 5.58. Bảng sinh từ chính `index.css` và danh sách cặp trong `contrast.test.ts`, nên đổi màu mà quên cập nhật tài liệu thì test vẫn bắt được, còn bảng này chỉ để đọc.
 
-Token bổ sung cho khu app: `surface-2` (nền phụ, track của progress bar), `line-strong` (viền nhấn/focus), `ok-soft`, `warn-soft`, `danger-soft` (chip và banner trạng thái). Bảng tương phản ở trên chưa liệt kê các cặp mới; `contrast.test.ts` sẽ được mở rộng cùng Plan B (admin console).
+Token bổ sung cho khu app: `surface-2` (nền phụ, track của progress bar), `line-strong` (viền nhấn/focus), `ok-soft`, `warn-soft`, `danger-soft` (chip và banner trạng thái). Các cặp mới cũng nằm trong test, thấp nhất 5.84:1:
+
+| Cặp | Sáng | Tối |
+|---|---|---|
+| `fg` / `surface-2` | 14.87 | 13.26 |
+| `muted` / `surface-2` | 6.34 | 7.02 |
+| `fg` / `ok-soft`, `warn-soft`, `danger-soft` | 14.77 / 14.58 / 14.11 | 11.57 / 11.45 / 12.92 |
+| `ok` / `ok-soft` | 5.95 | 7.54 |
+| `warn` / `warn-soft` | 6.10 | 7.26 |
+| `danger` / `danger-soft` | 5.84 | 6.86 |
+
+Khu quản trị có phạm vi `.admin`: nền/surface chuyển sang xám trung tính (`#f7f7f8` / `#0f0f11`), chữ `#18181b` / `#f4f4f5`, bán kính 8px qua `--radius-field`/`--radius-card`; accent giữ nguyên thương hiệu. `contrast.test.ts` đọc cả block `.admin` và kiểm các cặp `fg`/`muted` trên `surface`/`surface-2` (thấp nhất 5.58:1).
 
 ### Theme
 
@@ -83,7 +98,7 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 |---|---|
 | `/login` | Đăng nhập |
 | `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/stats` | Khu người dùng, thanh điều hướng dưới 5 mục có icon (Hôm nay, Ôn, Đề, Từ vựng, Thống kê). `/review-wrong` vào từ segmented "Câu sai" ở màn Ôn hoặc card ở Hôm nay |
-| `/admin`, `/admin/topics`, `/admin/sources`, `/admin/drafts`, `/admin/items`, `/admin/exams`, `/admin/users` | Khu quản trị, nav dọc trên màn rộng |
+| `/admin`, `/admin/sources`, `/admin/drafts`, `/admin/items`, `/admin/topics`, `/admin/exams`, `/admin/users` | Khu quản trị: sidebar 240px + topbar 56px; dưới 1024px sidebar thành drawer, bảng cuộn ngang |
 
 `RequireAuth` gác toàn bộ trừ `/login`; `RequireAdmin` chỉ ẩn giao diện, server mới chặn `/api/admin/*`.
 
@@ -98,6 +113,17 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 - Thống kê: `/api/stats/series` (7/30 ngày), `fillDays`/`heatmapWeeks`/`accuracyLine` trong `lib/stats.ts`, `BarChart` và `Heatmap` SVG thuần.
 
 Endpoint app đọc thêm từ Plan B/C: `GET /api/vocab`, `GET /api/attempts`, `GET /api/attempts/{id}`, `GET /api/stats/series`; `GET /api/exams` trả thêm `best_score`, `attempt_count`, `last_attempt_id`. `web/scripts/check-contract.mjs` giữ danh sách này.
+
+## Khu quản trị
+
+- Shell `.admin`: grid `[240px 1fr]`, sidebar nhóm Nội dung/Đề/Hệ thống, topbar sticky có breadcrumb, badge số nháp, avatar và `ThemeToggle`. Mọi modal/drawer dùng `<dialog>` + `showModal()` để có focus trap; Escape đóng. Baseline trình duyệt: Chromium/Safari 16+ (PWA mục tiêu).
+- `CommandPalette`: `⌘K`/`Ctrl+K`, lọc bỏ dấu qua `filterCommands` trong `lib/command.ts`, mũi tên/Enter; lệnh "Tạo nguồn mới" phát sự kiện `admin:new-source`.
+- `DataTable` dùng chung: cột khai báo, sticky header, sort client, chọn hàng theo id (giữ qua sort), skeleton, empty state. `Toolbar`/`Pagination` đi kèm; API item không trả tổng nên phân trang chỉ có Trang trước/sau, không bịa tổng.
+- Items/Drafts: lọc server theo status/topic/kind/level, tìm client trong trang, bulk publish/archive tuần tự kèm toast tổng kết. Hàng mở `ItemDrawer` (query `GET /api/admin/items/{id}`).
+- `ItemEditor`: form theo `kind` (flashcard/vocab/question), đổi thứ tự/xoá lựa chọn; xoá đáp án đang chọn thì `removeOption` tự chọn lựa chọn còn lại hoặc xoá đáp án khi chỉ còn một lựa chọn. Validate client trong `lib/itemForm.ts`, server vẫn là nơi quyết định. Tab JSON nâng cao giữ state khi quay lại. Trước khi lưu gọi `check-duplicate`; cảnh báo thì confirm, chặn thì không gửi.
+- Nguồn & sinh: `SourceDrawer` (text/URL/PDF) + `JobForm` + bảng job poll 2s. Job `succeeded` chưa duyệt tự mở `ReviewModal` một lần (ref giữ id đã mở). Modal hai cột: chọn candidate, `CandidateEditor` tái dùng `ItemEditor` nhưng PATCH candidate; bỏ câu gọi DELETE; commit gửi `include`/`force`, 422 tương tự thì bật force và yêu cầu bấm Lưu lần nữa.
+- Chủ đề: bảng có `counts` theo trạng thái (API), sửa tên inline, xoá qua `useConfirm`. Tài khoản: tạo trong drawer; sửa vai trò/limit/mật khẩu/khoá trong drawer, khoá và xoá đều confirm. Không tự hạ quyền chính mình (API trả 409).
+- `useToast`/`useConfirm` bọc trong `main.tsx`; mọi thao tác phá huỷ đi qua confirm, thao tác thành công có toast. Form lỗi giữ nguyên dữ liệu và không đóng drawer.
 
 ## Chạy và kiểm
 
@@ -123,9 +149,9 @@ Smoke test cần stack đầy đủ (plan 2 và 3) và dùng nginx thật trong 
 
 - Học cần mạng. Không có hàng đợi offline, không đồng bộ.
 - Câu hỏi trong hàng đợi học có sẵn `answer`/`explanation` để client tự chấm. Vì kho nội dung dùng chung, người dùng đăng nhập có thể tra đáp án của câu nằm trong đề; API đề vẫn không gửi đáp án trước khi nộp. Chặn hẳn cần chấm câu hỏi ở server (ngoài phạm vi bản này).
-- Admin sửa item bằng JSON; chưa có form riêng cho từng `kind`.
+- Admin sửa item bằng form theo `kind`; tab JSON vẫn có cho trường hợp đặc biệt.
 - Nộp bài đã được server chấm nhưng phản hồi bị mất: lần nộp sau trả 409, runner tự tải kết quả đã lưu qua `GET /api/attempts/{id}` và hiện màn kết quả. Mở lại đề vẫn tạo attempt mới (server cho phép làm lại); bài cũ xem từ tab Lịch sử của `/exams` qua `?attempt=`.
 - Banner cài app chỉ hiện khi Chromium phát `beforeinstallprompt`; Safari iOS không có sự kiện này nên không thấy banner.
-- Hàng đợi duyệt hiện 50 nháp mới nhất, chưa phân trang.
+- Hàng đợi duyệt phân trang theo `offset`/`limit` (mặc định 50), không hiển thị tổng vì API chưa trả.
 - Nút nghe phụ thuộc giọng có sẵn trên máy; máy không có giọng tiếng Anh thì nút không hiện. Chưa kiểm trên iOS Safari thật.
-- Tương phản màu được test tự động trên các cặp token (`web/src/lib/contrast.test.ts`, ngưỡng 4.5:1) bằng công thức WCAG 2.x. Đây không phải khẳng định đạt WCAG: chưa thử với trình đọc màn hình thật, chưa kiểm trạng thái focus trên từng màn. Các cặp token mới (`surface-2`, `ok-soft`, `warn-soft`, `danger-soft`) chưa nằm trong test.
+- Tương phản màu được test tự động trên các cặp token (`web/src/lib/contrast.test.ts`, ngưỡng 4.5:1) bằng công thức WCAG 2.x. Đây không phải khẳng định đạt WCAG: chưa thử với trình đọc màn hình thật, chưa kiểm trạng thái focus trên từng màn. Các cặp token mới và phạm vi `.admin` đã nằm trong test.

@@ -26,7 +26,7 @@ export function Pagination({
         {onPageSize ? (
           <Select
             aria-label="Số dòng mỗi trang"
-            className="h-8 min-h-8 w-20 py-0 text-xs"
+            className="h-8 min-h-8 w-20! py-0 text-xs"
             value={pageSize}
             onChange={(event) => onPageSize(Number(event.target.value))}
           >

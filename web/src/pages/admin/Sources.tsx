@@ -150,7 +150,9 @@ export default function Sources() {
       render: (job) => (
         <div className="grid gap-1">
           <Badge tone={JOB_TONES[job.status] ?? "muted"}>{job.status}</Badge>
-          <span className="text-[11px] text-muted">{jobStatusText(job)}</span>
+          <span data-testid="job-status" className="text-[11px] text-muted">
+            {jobStatusText(job)}
+          </span>
         </div>
       ),
     },

@@ -29,7 +29,7 @@ function TopicName({ topic }: { topic: AdminTopic }) {
     <div className="flex items-center gap-1">
       <Input
         aria-label={`Tên chủ đề ${topic.slug}`}
-        className="h-8 min-h-8 w-48 text-[13px]"
+        className="h-8 min-h-8 w-48! text-[13px]"
         value={name}
         onChange={(event) => setName(event.target.value)}
         onKeyDown={(event) => {

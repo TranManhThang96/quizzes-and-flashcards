@@ -24,22 +24,23 @@ test("admin builds an exam: live totals, shortage, replace one question, create,
   await page.getByLabel("Số câu của dòng").fill("1");
   await expect(page.getByTestId("totals")).toContainText("Tổng: 1 câu");
   await page.getByRole("button", { name: "Xem trước" }).click();
-  await expect(page.getByText("Bản xem trước: 1 câu")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bản xem trước" })).toBeVisible();
+  await expect(page.getByText("1 câu", { exact: true })).toBeVisible();
 
   const picked = page.getByRole("listitem").filter({ hasText: "E2E câu" }).first();
   const before = await picked.innerText();
-  await page.getByRole("button", { name: "Đổi câu" }).click();
+  await picked.getByRole("button", { name: "Đổi câu" }).click();
   await expect(picked).not.toHaveText(before);
 
   const title = `${seed.examTitle} (builder)`;
-  await page.getByLabel("Tiêu đề đề kiểm tra").fill(title);
+  await page.getByLabel("Tiêu đề").fill(title);
   await page.getByRole("button", { name: "Tạo đề nháp" }).click();
-  await expect(page.getByText(/Đã tạo đề nháp/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Đã tạo đề nháp" })).toBeVisible();
 
-  const row = page.getByRole("listitem").filter({ hasText: title });
-  await expect(row).toContainText("draft");
-  await row.getByRole("button", { name: /Xuất bản/ }).click();
-  await expect(row).toContainText("published");
+  const row = page.getByRole("row").filter({ hasText: title });
+  await expect(row).toContainText("Nháp");
+  await row.getByRole("button", { name: "Xuất bản" }).click();
+  await expect(row).toContainText("Đã xuất bản");
 
   const exams = (await (await admin.get("/api/admin/exams")).json()) as {
     title: string;

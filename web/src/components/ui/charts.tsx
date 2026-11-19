@@ -30,7 +30,8 @@ export function BarChart({
       viewBox={`0 0 ${width} ${height}`}
       role="img"
       aria-label="Lượt ôn theo ngày"
-      className="w-full"
+      preserveAspectRatio="none"
+      style={{ width: "100%", height }}
     >
       {data.map((d, i) => {
         const h = (d.reviews / max) * plot;
