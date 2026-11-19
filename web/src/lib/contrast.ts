@@ -17,7 +17,7 @@ export function contrastRatio(a: string, b: string): number {
 /** Reads `--token: #hex;` pairs out of one CSS block. */
 export function parseTokens(block: string): Record<string, string> {
   const tokens: Record<string, string> = {};
-  for (const match of block.matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6});/g)) {
+  for (const match of block.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-fA-F]{6});/g)) {
     tokens[match[1]!] = match[2]!;
   }
   return tokens;
