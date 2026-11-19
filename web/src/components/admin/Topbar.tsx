@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { adminApi } from "../../api/endpoints";
 import { useMe } from "../../auth/useMe";
 import { Icon } from "../ui/icon";
@@ -38,13 +38,13 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       </nav>
       <div className="ml-auto flex items-center gap-2">
         <CommandPalette />
-        <a
-          href="/admin/drafts"
+        <Link
+          to="/admin/drafts"
           className="hidden items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-surface-2 sm:flex"
         >
           Nháp
           <Badge tone={drafts > 0 ? "warn" : "muted"}>{drafts}</Badge>
-        </a>
+        </Link>
         <span
           className="grid h-8 w-8 place-content-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent"
           title={me.data?.username}

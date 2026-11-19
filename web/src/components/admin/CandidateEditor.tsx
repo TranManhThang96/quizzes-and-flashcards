@@ -1,5 +1,7 @@
 import { adminApi } from "../../api/endpoints";
 import type { AdminItem, Candidate } from "../../api/types";
+import type { CandidateDraft } from "../../lib/candidates";
+import type { Level } from "../../lib/levels";
 import { ItemEditor } from "./ItemEditor";
 
 function asItem(candidate: Candidate, topicId: number): AdminItem {
@@ -24,12 +26,18 @@ export function CandidateEditor({
   candidate,
   onSaved,
   onDiscard,
+  draft,
+  onDraft,
+  onOpenItem,
 }: {
   jobId: number;
   topicId: number;
   candidate: Candidate;
   onSaved: (candidate: Candidate) => void;
   onDiscard: () => void;
+  draft?: CandidateDraft;
+  onDraft?: (draft: CandidateDraft) => void;
+  onOpenItem?: (itemId: number) => void;
 }) {
   return (
     <ItemEditor
@@ -38,6 +46,10 @@ export function CandidateEditor({
       excludeItemId={null}
       savedMessage="Đã lưu bản nháp"
       onDiscard={onDiscard}
+      onOpenItem={onOpenItem}
+      initialLevel={draft?.level as Level | undefined}
+      initialContent={draft?.content}
+      onDraft={onDraft ? (level, content) => onDraft({ level, content }) : undefined}
       saveOverride={async ({ level, content }) => {
         const next = await adminApi.patchCandidate(jobId, candidate.id, { level, content });
         return next as unknown as AdminItem;

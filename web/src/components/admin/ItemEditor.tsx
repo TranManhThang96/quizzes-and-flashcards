@@ -41,6 +41,9 @@ export function ItemEditor({
   excludeItemId,
   savedMessage = "Đã lưu item",
   onDiscard,
+  initialLevel,
+  initialContent,
+  onDraft,
 }: {
   item: AdminItem;
   onSaved: (item: AdminItem) => void;
@@ -51,11 +54,15 @@ export function ItemEditor({
   excludeItemId?: number | null;
   savedMessage?: string;
   onDiscard?: () => void;
+  initialLevel?: Level;
+  initialContent?: Record<string, unknown>;
+  /** Candidate review keeps drafts in the modal so switching rows loses nothing. */
+  onDraft?: (level: Level, content: Record<string, unknown>) => void;
 }) {
   const confirm = useConfirm();
   const toast = useToast();
-  const [level, setLevel] = useState<Level>(item.level as Level);
-  const [content, setContent] = useState<Content>(() => ({ ...item.content }));
+  const [level, setLevel] = useState<Level>(initialLevel ?? (item.level as Level));
+  const [content, setContent] = useState<Content>(() => ({ ...(initialContent ?? item.content) }));
   const [tab, setTab] = useState<Tab>("form");
   const [json, setJson] = useState(() => JSON.stringify(item.content, null, 2));
   const [errors, setErrors] = useState<FormErrors>({});
@@ -88,6 +95,10 @@ export function ItemEditor({
     setBlocked(false);
     setMatches([]);
   }, [content, level]);
+
+  useEffect(() => {
+    onDraft?.(level, content);
+  }, [level, content, onDraft]);
 
   const set = (key: string, value: unknown) => setContent((current) => ({ ...current, [key]: value }));
 
@@ -357,7 +368,15 @@ export function ItemEditor({
             Bỏ câu này
           </Button>
         ) : null}
-        <Button size="sm" variant="secondary" onClick={() => setContent({ ...item.content })} disabled={save.isPending}>
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => {
+            setContent({ ...item.content });
+            setLevel(item.level as Level);
+          }}
+          disabled={save.isPending}
+        >
           Hoàn tác
         </Button>
         <Button size="sm" loading={save.isPending} disabled={blocked} onClick={() => void attemptSave()}>

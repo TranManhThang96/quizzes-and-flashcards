@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { adminApi } from "../../api/endpoints";
 import { ApiError, messageFor } from "../../api/errors";
 import type { Candidate, Job } from "../../api/types";
 import { itemTitle } from "../../lib/itemText";
+import { buildCommitItems, type CandidateDraft } from "../../lib/candidates";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Modal } from "../ui/Modal";
 import { useToast } from "../ui/Toast";
+import { useConfirm } from "../ui/Confirm";
 import { EmptyState } from "./EmptyState";
 import { CandidateEditor } from "./CandidateEditor";
+import { ItemDrawer } from "./ItemDrawer";
 
 function identicalMatches(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status !== 422) return false;
@@ -28,6 +31,7 @@ export function ReviewModal({
 }) {
   const client = useQueryClient();
   const toast = useToast();
+  const confirm = useConfirm();
   const jobId = job?.id ?? 0;
   const query = useQuery({
     queryKey: ["admin", "candidates", jobId],
@@ -39,6 +43,8 @@ export function ReviewModal({
   const [forced, setForced] = useState<Set<number>>(new Set());
   const [activeId, setActiveId] = useState<number | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const [drafts, setDrafts] = useState<Map<number, CandidateDraft>>(new Map());
+  const [viewItemId, setViewItemId] = useState<number | null>(null);
   const initialized = useRef(false);
 
   const candidates = query.data ?? [];
@@ -55,17 +61,24 @@ export function ReviewModal({
     initialized.current = true;
     setSelected(new Set(query.data.filter((candidate) => !candidate.blocking).map((candidate) => candidate.id)));
     setActiveId(query.data.find((candidate) => !candidate.blocking)?.id ?? query.data[0]?.id ?? null);
+    setPublish(false);
+    setForced(new Set());
+    setDrafts(new Map());
   }, [open, query.data]);
+
+  const rememberDraft = useCallback((id: number, draft: CandidateDraft) => {
+    setDrafts((current) => {
+      const next = new Map(current);
+      next.set(id, draft);
+      return next;
+    });
+  }, []);
 
   const commit = useMutation({
     mutationFn: (forcedIds: ReadonlySet<number>) =>
       adminApi.commitJob(jobId, {
         publish,
-        items: candidates.map((candidate) => ({
-          candidate_id: candidate.id,
-          include: selected.has(candidate.id),
-          force: forcedIds.has(candidate.id),
-        })),
+        items: buildCommitItems(candidates, selected, forcedIds, drafts),
       }),
     onSuccess: (result) => {
       toast.show(
@@ -90,6 +103,13 @@ export function ReviewModal({
 
   const discard = async () => {
     if (!active) return;
+    const ok = await confirm({
+      title: `Bỏ bản nháp #${active.id}?`,
+      body: itemTitle(active),
+      confirmLabel: "Bỏ câu",
+      tone: "danger",
+    });
+    if (!ok) return;
     setDiscarding(true);
     try {
       await adminApi.discardCandidate(jobId, active.id);
@@ -182,6 +202,9 @@ export function ReviewModal({
               jobId={job.id}
               topicId={job.topic_id}
               candidate={active}
+              draft={drafts.get(active.id)}
+              onDraft={(draft) => rememberDraft(active.id, draft)}
+              onOpenItem={setViewItemId}
               onDiscard={() => void discard()}
               onSaved={(next) => {
                 client.setQueryData(["admin", "candidates", jobId], (old: Candidate[] | undefined) =>
@@ -195,6 +218,7 @@ export function ReviewModal({
       {commit.error && !identicalMatches(commit.error) ? (
         <p role="alert" className="mt-2 text-[12px] text-danger">{messageFor(commit.error)}</p>
       ) : null}
+      <ItemDrawer itemId={viewItemId} onClose={() => setViewItemId(null)} onOpenItem={setViewItemId} />
     </Modal>
   );
 }

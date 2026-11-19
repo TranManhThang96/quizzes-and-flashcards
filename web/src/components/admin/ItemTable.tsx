@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { adminApi, qk } from "../../api/endpoints";
 import type { AdminItem } from "../../api/types";
 import { kindLabel, levelBadge, statusBadge } from "../../lib/status";
@@ -35,8 +36,13 @@ export function ItemTable({
   const client = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
+  const [params] = useSearchParams();
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(() => {
+    if (statusLocked) return "";
+    const fromUrl = params.get("status");
+    return fromUrl === "draft" || fromUrl === "published" || fromUrl === "archived" ? fromUrl : "";
+  });
   const [topicId, setTopicId] = useState("");
   const [kind, setKind] = useState("");
   const [level, setLevel] = useState("");

@@ -129,9 +129,11 @@ export default function Exams() {
               Lưu trữ
             </Button>
           ) : null}
-          <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => void run(exam, "delete")}>
-            Xoá
-          </Button>
+          {exam.status === "draft" ? (
+            <Button size="sm" variant="secondary" disabled={action.isPending} onClick={() => void run(exam, "delete")}>
+              Xoá
+            </Button>
+          ) : null}
         </div>
       ),
     },

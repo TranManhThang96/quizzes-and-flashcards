@@ -160,3 +160,11 @@ async def test_admin_changes_a_role(client, make_user):
     resp = await client.patch(f"/api/admin/users/{target.id}", json={"role": "admin"})
 
     assert resp.status_code == 200 and resp.json()["role"] == "admin"
+
+
+async def test_admin_cannot_demote_themselves(client, make_user):
+    await _admin(client, make_user)
+
+    resp = await client.patch("/api/admin/users/1", json={"role": "user"})
+
+    assert resp.status_code == 409

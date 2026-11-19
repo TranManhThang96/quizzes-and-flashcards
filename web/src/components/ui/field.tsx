@@ -52,6 +52,19 @@ export function Field({
 
 type Common = { invalid?: boolean; id?: string; hint?: string };
 
+function Hint({ id, hint, invalid }: { id?: string; hint?: string; invalid: boolean }) {
+  if (!hint) return null;
+  return (
+    <span
+      id={id ? `${id}-hint` : undefined}
+      role={invalid ? "alert" : undefined}
+      className={`text-xs ${invalid ? "text-danger" : "text-muted"}`}
+    >
+      {hint}
+    </span>
+  );
+}
+
 export function Input({
   invalid = false,
   id,
@@ -60,13 +73,16 @@ export function Input({
   ...props
 }: InputHTMLAttributes<HTMLInputElement> & Common) {
   return (
-    <input
-      id={id}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
-      className={`${inputClass} ${invalid ? "border-danger" : ""} ${className}`}
-      {...props}
-    />
+    <>
+      <input
+        id={id}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
+        className={`${inputClass} ${invalid ? "border-danger" : ""} ${className}`}
+        {...props}
+      />
+      <Hint id={id} hint={hint} invalid={invalid} />
+    </>
   );
 }
 
@@ -79,15 +95,18 @@ export function Select({
   ...props
 }: SelectHTMLAttributes<HTMLSelectElement> & Common) {
   return (
-    <select
-      id={id}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
-      className={`${inputClass} ${invalid ? "border-danger" : ""} ${className}`}
-      {...props}
-    >
-      {children}
-    </select>
+    <>
+      <select
+        id={id}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
+        className={`${inputClass} ${invalid ? "border-danger" : ""} ${className}`}
+        {...props}
+      >
+        {children}
+      </select>
+      <Hint id={id} hint={hint} invalid={invalid} />
+    </>
   );
 }
 
@@ -99,13 +118,16 @@ export function Textarea({
   ...props
 }: TextareaHTMLAttributes<HTMLTextAreaElement> & Common) {
   return (
-    <textarea
-      id={id}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
-      className={`${base} min-h-24 ${invalid ? "border-danger" : ""} ${className}`}
-      {...props}
-    />
+    <>
+      <textarea
+        id={id}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy(id, hint, invalid ? "x" : undefined)}
+        className={`${base} min-h-24 ${invalid ? "border-danger" : ""} ${className}`}
+        {...props}
+      />
+      <Hint id={id} hint={hint} invalid={invalid} />
+    </>
   );
 }
 

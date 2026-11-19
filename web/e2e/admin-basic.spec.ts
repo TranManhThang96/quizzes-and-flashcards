@@ -73,6 +73,7 @@ test("admin edits a question answer through the form", async ({ page, seed, admi
     },
   });
   expect(created.status()).toBe(201);
+  const item = (await created.json()) as { id: number };
 
   await signInAsAdmin(page);
   await page.goto("/admin/items");
@@ -86,4 +87,9 @@ test("admin edits a question answer through the form", async ({ page, seed, admi
   await dialog.getByRole("radio", { name: "Đáp án" }).nth(1).check();
   await dialog.getByRole("button", { name: "Lưu", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Đã lưu item" })).toBeVisible();
+
+  const saved = (await (await admin.get(`/api/admin/items/${item.id}`)).json()) as {
+    content: { answer: string };
+  };
+  expect(saved.content.answer).toBe("Đáp án sai");
 });
