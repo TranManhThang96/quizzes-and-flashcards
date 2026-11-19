@@ -35,5 +35,5 @@ test("offline: shell still opens, offline screen shows, /api is never served fro
 
   await context.setOffline(false);
   await page.getByRole("button", { name: "Thử lại" }).click();
-  await expect(page.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await expect(page.getByTestId("due-today")).toBeVisible();
 });

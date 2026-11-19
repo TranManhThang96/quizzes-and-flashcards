@@ -55,8 +55,9 @@ function FlipCard({ card, busy, onGrade }: Props) {
       }}
       onPointerDown={(event) => {
         if (!revealed || busy) return;
+        // Grade buttons live inside this wrapper; their clicks must not start a drag.
+        if ((event.target as HTMLElement).closest("button") !== toggle.current) return;
         dragStart.current = event.clientX;
-        event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
         if (dragStart.current === null) return;

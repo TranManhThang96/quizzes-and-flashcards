@@ -56,10 +56,13 @@ export default function Login() {
             />
           </Field>
 
-          <label className="grid gap-1 text-sm">
-            <span className="font-medium">Mật khẩu</span>
-            <span className="relative block">
+          <div className="grid gap-1 text-sm">
+            <label htmlFor="login-password" className="font-medium">
+              Mật khẩu
+            </label>
+            <div className="relative">
               <input
+                id="login-password"
                 className={`${inputClass} pr-16`}
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -76,8 +79,8 @@ export default function Login() {
               >
                 {showPassword ? "Ẩn" : "Hiện"}
               </button>
-            </span>
-          </label>
+            </div>
+          </div>
 
           {login.error ? (
             <p role="alert" className="rounded-xl border border-danger p-3 text-danger">

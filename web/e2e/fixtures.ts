@@ -99,9 +99,10 @@ export { expect };
 export async function signIn(page: Page, seed: Seed): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Tên đăng nhập").fill(seed.username);
-  await page.getByLabel("Mật khẩu").fill(seed.password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(seed.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible();
+  await expect(page.getByTestId("due-today")).toBeVisible();
 }
 
 /** A one-page PDF with a real text layer, so the API's text extraction finds the sentence. */
@@ -130,7 +131,7 @@ export function samplePdf(text: string): Buffer {
 export async function signInAsAdmin(page: Page): Promise<void> {
   await page.goto("/login");
   await page.getByLabel("Tên đăng nhập").fill(process.env.E2E_ADMIN_USER ?? "");
-  await page.getByLabel("Mật khẩu").fill(process.env.E2E_ADMIN_PASSWORD ?? "");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(process.env.E2E_ADMIN_PASSWORD ?? "");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByRole("heading", { name: "Hôm nay" })).toBeVisible();
+  await expect(page.getByTestId("due-today")).toBeVisible();
 }

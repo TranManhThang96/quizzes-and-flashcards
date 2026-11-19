@@ -11,17 +11,19 @@ test("a signed-out visitor is sent to /login, then back to the page after signin
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel("Tên đăng nhập").fill(seed.username);
-  await page.getByLabel("Mật khẩu").fill("sai-mat-khau-1");
+  await page.getByLabel("Mật khẩu", { exact: true }).fill("sai-mat-khau-1");
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page.getByRole("alert")).toHaveText("Sai tên đăng nhập hoặc mật khẩu.");
 
-  await page.getByLabel("Mật khẩu").fill(seed.password);
+  await page.getByLabel("Mật khẩu", { exact: true }).fill(seed.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await expect(page).toHaveURL(/\/study$/);
+  await expect(page.getByRole("navigation", { name: "Điều hướng chính" })).toBeVisible();
 });
 
 test("logout ends the session on the server", async ({ page, seed }) => {
   await signIn(page, seed);
+  await page.locator('summary[aria-label="Tài khoản"]').click();
   await page.getByRole("button", { name: "Đăng xuất" }).click();
   await expect(page).toHaveURL(/\/login$/);
 

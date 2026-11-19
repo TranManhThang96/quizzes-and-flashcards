@@ -13,9 +13,13 @@ web/
     queryClient.ts      # TanStack Query: 401 xóa cache me, lỗi mạng hiện màn offline
     index.css           # token màu, focus, prefers-reduced-motion
     api/                # schema.d.ts (sinh ra), errors, client, types, endpoints, status
-    lib/                # logic thuần, có Vitest
+    lib/                # logic thuần, có Vitest (dashboard, stats, studySummary, theme, install)
     auth/               # useMe, RequireAuth, RequireAdmin
     components/         # ui.tsx, layout, StudyCard, ExamRunner, ExamBuilder, ItemViews, ...
+    components/ui/      # icon, badge, progress, charts, Drawer, Confirm, ThemeToggle
+    components/app/     # AppHeader, TabBar, ProgressRing, StreakStrip, TopicProgress,
+                        # SessionSummary, ScoreRing, Heatmap, TopicMastery, VocabSheet, InstallBanner
+    hooks/              # useTheme, useInstallPrompt, useOnline, useSpeech, useLogout
     pages/              # Login, user/*, admin/*
     pwa/                # đăng ký service worker, cờ "có bản mới"
   scripts/              # check-contract, check-pwa, make-icons
@@ -54,6 +58,15 @@ Màu khai báo một lần trong `web/src/index.css`, dùng qua utility Tailwind
 
 Ngưỡng của test là 4.5:1 cho mọi cặp ở trên; thấp nhất hiện tại là 5.58. Bảng sinh từ chính `index.css` và danh sách cặp trong `contrast.test.ts`, nên đổi màu mà quên cập nhật tài liệu thì test vẫn bắt được, còn bảng này chỉ để đọc.
 
+Token bổ sung cho khu app: `surface-2` (nền phụ, track của progress bar), `line-strong` (viền nhấn/focus), `ok-soft`, `warn-soft`, `danger-soft` (chip và banner trạng thái). Bảng tương phản ở trên chưa liệt kê các cặp mới; `contrast.test.ts` sẽ được mở rộng cùng Plan B (admin console).
+
+### Theme
+
+- `useTheme()` trả `{theme, resolved, setTheme}`; `theme` là lựa chọn lưu ở `localStorage["theme"]` (`light`/`dark`/`system`, mặc định `system`), `resolved` là màu đang vẽ.
+- Hook áp `document.documentElement.dataset.theme = resolved` và class `dark`; `index.css` khai báo palette tối cho cả `:root[data-theme="dark"]` lẫn `prefers-color-scheme` khi chưa chọn tay.
+- `ThemeToggle` nằm ở header app; đăng nhập và màn offline cũng gọi `useTheme()` để áp lựa chọn đã lưu khi mở trực tiếp.
+- Chuyển động 150–220ms, tắt theo `prefers-reduced-motion`.
+
 Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visible` nên chỉ hiện khi điều hướng bằng bàn phím. Hình dạng chữ: tiêu đề `ui-serif`, nội dung `ui-sans-serif`; font hệ thống để PWA dùng offline được và không phụ thuộc mạng.
 
 ## PWA và hành vi offline
@@ -69,10 +82,22 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 | Route | Màn |
 |---|---|
 | `/login` | Đăng nhập |
-| `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/stats` | Khu người dùng, thanh điều hướng dưới |
+| `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/stats` | Khu người dùng, thanh điều hướng dưới 5 mục có icon (Hôm nay, Ôn, Đề, Từ vựng, Thống kê). `/review-wrong` vào từ segmented "Câu sai" ở màn Ôn hoặc card ở Hôm nay |
 | `/admin`, `/admin/topics`, `/admin/sources`, `/admin/drafts`, `/admin/items`, `/admin/exams`, `/admin/users` | Khu quản trị, nav dọc trên màn rộng |
 
 `RequireAuth` gác toàn bộ trừ `/login`; `RequireAdmin` chỉ ẩn giao diện, server mới chặn `/api/admin/*`.
+
+## Khu app
+
+- Shell `UserLayout`: khung `max-w-[520px]`, header dính trên (ẩn ở `/study`), tab bar dưới cố định. Mỗi tab là một route lazy.
+- `AppHeader`: lời chào theo giờ, chip chuỗi ngày (`/api/stats`), `ThemeToggle`, menu tài khoản (link Quản trị, Đăng xuất).
+- Hôm nay: `progressOf({due, fresh, done})` + `weekDays(today, reviews)` trong `lib/dashboard.ts`; ring, dải 7 ngày, 3 KPI, tiến độ chủ đề, card câu sai và đề gần nhất.
+- Ôn: `StudySession` giữ một `POST /api/review/answer` mỗi thẻ, khoá nút khi đang gửi; phím `1–4`, `Space`, `→`; swipe trái/phải trên thẻ đã lật; `summarizeSession` trong `lib/studySummary.ts` cho tóm tắt cuối phiên.
+- Đề: danh sách có `best_score`/`attempt_count`; runner có drawer danh sách câu và confirm nộp; kết quả có ring điểm, chip đúng/sai/bỏ trống và filter "Sai". `?attempt=<id>` mở lại bài đã nộp.
+- Từ vựng: `/api/vocab` + debounce 300ms, chip topic/level, tải thêm theo `offset`, bottom sheet chi tiết (ví dụ, phát âm).
+- Thống kê: `/api/stats/series` (7/30 ngày), `fillDays`/`heatmapWeeks`/`accuracyLine` trong `lib/stats.ts`, `BarChart` và `Heatmap` SVG thuần.
+
+Endpoint app đọc thêm từ Plan B/C: `GET /api/vocab`, `GET /api/attempts`, `GET /api/attempts/{id}`, `GET /api/stats/series`; `GET /api/exams` trả thêm `best_score`, `attempt_count`, `last_attempt_id`. `web/scripts/check-contract.mjs` giữ danh sách này.
 
 ## Chạy và kiểm
 
@@ -98,9 +123,9 @@ Smoke test cần stack đầy đủ (plan 2 và 3) và dùng nginx thật trong 
 
 - Học cần mạng. Không có hàng đợi offline, không đồng bộ.
 - Câu hỏi trong hàng đợi học có sẵn `answer`/`explanation` để client tự chấm. Vì kho nội dung dùng chung, người dùng đăng nhập có thể tra đáp án của câu nằm trong đề; API đề vẫn không gửi đáp án trước khi nộp. Chặn hẳn cần chấm câu hỏi ở server (ngoài phạm vi bản này).
-- `/vocab` liệt kê thẻ `vocab` trong hàng đợi hôm nay (tối đa 100), vì API không có endpoint danh sách từ vựng.
 - Admin sửa item bằng JSON; chưa có form riêng cho từng `kind`.
-- Nộp bài đã được server chấm nhưng phản hồi bị mất: bấm nộp lại trả 409 và UI vẫn ở màn làm bài. Chưa tự tải lại kết quả cũ; có thể bổ sung bằng `GET /api/attempts/{id}` (endpoint đã có ở plan 2).
+- Nộp bài đã được server chấm nhưng phản hồi bị mất: bấm nộp lại trả 409. Mở lại đề sẽ tạo attempt mới (server cho phép làm lại); bài cũ vẫn xem được từ tab Lịch sử của `/exams` qua `?attempt=`.
+- Banner cài app chỉ hiện khi Chromium phát `beforeinstallprompt`; Safari iOS không có sự kiện này nên không thấy banner.
 - Hàng đợi duyệt hiện 50 nháp mới nhất, chưa phân trang.
 - Nút nghe phụ thuộc giọng có sẵn trên máy; máy không có giọng tiếng Anh thì nút không hiện. Chưa kiểm trên iOS Safari thật.
-- Tương phản màu được test tự động trên các cặp token (`web/src/lib/contrast.test.ts`, ngưỡng 4.5:1) bằng công thức WCAG 2.x. Đây không phải khẳng định đạt WCAG: chưa thử với trình đọc màn hình thật, chưa kiểm trạng thái focus trên từng màn.
+- Tương phản màu được test tự động trên các cặp token (`web/src/lib/contrast.test.ts`, ngưỡng 4.5:1) bằng công thức WCAG 2.x. Đây không phải khẳng định đạt WCAG: chưa thử với trình đọc màn hình thật, chưa kiểm trạng thái focus trên từng màn. Các cặp token mới (`surface-2`, `ok-soft`, `warn-soft`, `danger-soft`) chưa nằm trong test.
