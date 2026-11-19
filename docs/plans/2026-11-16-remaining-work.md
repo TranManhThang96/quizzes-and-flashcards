@@ -5,8 +5,8 @@ Plan C chưa bắt đầu.
 
 | Thứ tự | Plan | File | Trạng thái |
 |---|---|---|---|
-| 1 | Admin console | [`2026-11-16-admin-console.md`](2026-11-16-admin-console.md) | Task 1 xong (`76fd09d`); làm Task 2 → 10 |
-| 2 | Study app | [`2026-11-16-study-app.md`](2026-11-16-study-app.md) | Chưa bắt đầu; chạy sau Plan B |
+| 1 | Admin console | [`2026-11-16-admin-console.md`](2026-11-16-admin-console.md) | ✅ xong (`76fd09d`..`c99d8b8`) |
+| 2 | Study app | [`2026-11-16-study-app.md`](2026-11-16-study-app.md) | ✅ xong (trước Plan B) |
 
 ## Trước khi bắt đầu
 

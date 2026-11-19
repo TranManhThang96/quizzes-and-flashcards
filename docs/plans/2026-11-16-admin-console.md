@@ -14,20 +14,20 @@
 
 ## Trạng thái thực thi (2026-11-16)
 
-Nhánh `feat/platform-upgrade`. Task 1 đã xong ở commit `76fd09d`; **bắt đầu từ Task 2**.
+Nhánh `feat/platform-upgrade`. **Đã xong toàn bộ plan.**
 
 | Task | Trạng thái |
 |---|---|
-| 1. API tổng quan | ✅ xong (`76fd09d`) |
-| 2. Token + primitive | ⬜ chưa |
-| 3. DataTable | ⬜ chưa |
-| 4. Modal/drawer/toast/palette | ⬜ chưa |
-| 5. Admin shell | ⬜ chưa |
-| 6. Overview/topics/users | ⬜ chưa |
-| 7. Items/drafts | ⬜ chưa |
-| 8. Sources + review modal | ⬜ chưa |
-| 9. Exams | ⬜ chưa |
-| 10. E2E/docs | ⬜ chưa |
+| 1. API tổng quan | ✅ `76fd09d` |
+| 2. Token + primitive | ✅ `5e3344b` |
+| 3. DataTable | ✅ `5c60b1b` |
+| 4. Modal/drawer/toast/palette | ✅ `781c332` |
+| 5. Admin shell | ✅ `f08435f` |
+| 6. Overview/topics/users | ✅ `bc22393` |
+| 7. Items/drafts | ✅ `6ac355d` |
+| 8. Sources + review modal | ✅ `9d46492` |
+| 9. Exams | ✅ `5a507fb` |
+| 10. E2E/docs | ✅ `c99d8b8` |
 
 Chạy kiểm tra sau mỗi task:
 
