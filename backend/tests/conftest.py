@@ -15,7 +15,7 @@ from sqlalchemy.engine import make_url
 from app.config import Settings
 from app.content import content_hash, parse_content
 from app.main import create_app
-from app.models import GenerationJob, Item, Source, Topic, User
+from app.models import Exam, ExamItem, GenerationJob, Item, Source, Topic, User
 from app.text import slugify
 from app.users import create_user
 
@@ -218,6 +218,25 @@ async def make_item(app: FastAPI) -> Callable[..., Awaitable[Item]]:
             session.add(item)
             await session.commit()
             return item
+
+    return _make
+
+
+@pytest_asyncio.fixture
+async def make_exam(app: FastAPI) -> Callable[..., Awaitable[Exam]]:
+    async def _make(*, title: str, user_id: int, items: list[int]) -> Exam:
+        async with app.state.sessionmaker() as session:
+            exam = Exam(
+                title=title, status="published", build_config=[], created_by=user_id
+            )
+            session.add(exam)
+            await session.flush()
+            for position, item_id in enumerate(items, start=1):
+                session.add(
+                    ExamItem(exam_id=exam.id, item_id=item_id, position=position)
+                )
+            await session.commit()
+            return exam
 
     return _make
 

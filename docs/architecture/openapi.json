@@ -146,6 +146,70 @@
         "title": "AttemptOut",
         "type": "object"
       },
+      "AttemptSummary": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "exam_id": {
+            "title": "Exam Id",
+            "type": "integer"
+          },
+          "exam_title": {
+            "title": "Exam Title",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "exam_id",
+          "exam_title",
+          "started_at",
+          "submitted_at",
+          "score",
+          "total",
+          "correct"
+        ],
+        "title": "AttemptSummary",
+        "type": "object"
+      },
       "Body_add_pdf_source_api_admin_sources_pdf_post": {
         "properties": {
           "file": {
@@ -1191,6 +1255,38 @@
         "title": "ReviewStateOut",
         "type": "object"
       },
+      "SeriesOut": {
+        "properties": {
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            },
+            "title": "Days",
+            "type": "array"
+          },
+          "heatmap": {
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            },
+            "title": "Heatmap",
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicStat"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "heatmap",
+          "topics"
+        ],
+        "title": "SeriesOut",
+        "type": "object"
+      },
       "SimilarOut": {
         "properties": {
           "blocking": {
@@ -1477,6 +1573,44 @@
         "title": "TopicOut",
         "type": "object"
       },
+      "TopicStat": {
+        "properties": {
+          "accuracy": {
+            "title": "Accuracy",
+            "type": "number"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "published": {
+            "title": "Published",
+            "type": "integer"
+          },
+          "seen": {
+            "title": "Seen",
+            "type": "integer"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_id",
+          "name",
+          "published",
+          "seen",
+          "due",
+          "accuracy"
+        ],
+        "title": "TopicStat",
+        "type": "object"
+      },
       "UrlIn": {
         "properties": {
           "url": {
@@ -1667,6 +1801,61 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VocabItem": {
+        "properties": {
+          "content": {
+            "additionalProperties": true,
+            "title": "Content",
+            "type": "object"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          },
+          "topic_name": {
+            "title": "Topic Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "topic_id",
+          "topic_name",
+          "level",
+          "content"
+        ],
+        "title": "VocabItem",
+        "type": "object"
+      },
+      "VocabPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VocabItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "VocabPage",
+        "type": "object"
+      },
       "app__admin__exams__ExamDetail": {
         "properties": {
           "build_config": {
@@ -1783,6 +1972,21 @@
       },
       "app__user__exams__ExamSummary": {
         "properties": {
+          "attempt_count": {
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "best_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Score"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1790,6 +1994,17 @@
           "item_count": {
             "title": "Item Count",
             "type": "integer"
+          },
+          "last_attempt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt Id"
           },
           "title": {
             "title": "Title",
@@ -1799,7 +2014,10 @@
         "required": [
           "id",
           "title",
-          "item_count"
+          "item_count",
+          "best_score",
+          "attempt_count",
+          "last_attempt_id"
         ],
         "title": "ExamSummary",
         "type": "object"
@@ -3437,6 +3655,66 @@
         ]
       }
     },
+    "/api/attempts": {
+      "get": {
+        "operationId": "attempts_api_attempts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AttemptSummary"
+                  },
+                  "title": "Response Attempts Api Attempts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Attempts",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/attempts/{attempt_id}": {
       "get": {
         "operationId": "get_attempt_api_attempts__attempt_id__get",
@@ -3896,6 +4174,51 @@
         ]
       }
     },
+    "/api/stats/series": {
+      "get": {
+        "operationId": "series_api_stats_series_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeriesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Series",
+        "tags": [
+          "library"
+        ]
+      }
+    },
     "/api/study/queue": {
       "get": {
         "operationId": "queue_api_study_queue_get",
@@ -4005,6 +4328,117 @@
         "summary": "List Topics",
         "tags": [
           "topics"
+        ]
+      }
+    },
+    "/api/vocab": {
+      "get": {
+        "operationId": "vocab_api_vocab_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "topic_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Topic Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "easy",
+                    "medium",
+                    "hard",
+                    "expert"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Vocab",
+        "tags": [
+          "library"
         ]
       }
     }

@@ -422,6 +422,23 @@ export interface paths {
         patch: operations["patch_user_api_admin_users__user_id__patch"];
         trace?: never;
     };
+    "/api/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attempts */
+        get: operations["attempts_api_attempts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/attempts/{attempt_id}": {
         parameters: {
             query?: never;
@@ -643,6 +660,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Series */
+        get: operations["series_api_stats_series_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/study/queue": {
         parameters: {
             query?: never;
@@ -669,6 +703,23 @@ export interface paths {
         };
         /** List Topics */
         get: operations["list_topics_api_topics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vocab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Vocab */
+        get: operations["vocab_api_vocab_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -718,6 +769,28 @@ export interface components {
             score: number | null;
             /** Submitted At */
             submitted_at: string | null;
+        };
+        /** AttemptSummary */
+        AttemptSummary: {
+            /** Correct */
+            correct: number;
+            /** Exam Id */
+            exam_id: number;
+            /** Exam Title */
+            exam_title: string;
+            /** Id */
+            id: number;
+            /** Score */
+            score: number | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Total */
+            total: number;
         };
         /** Body_add_pdf_source_api_admin_sources_pdf_post */
         Body_add_pdf_source_api_admin_sources_pdf_post: {
@@ -1117,6 +1190,15 @@ export interface components {
             /** Reps */
             reps: number;
         };
+        /** SeriesOut */
+        SeriesOut: {
+            /** Days */
+            days: components["schemas"]["DayPoint"][];
+            /** Heatmap */
+            heatmap: components["schemas"]["DayPoint"][];
+            /** Topics */
+            topics: components["schemas"]["TopicStat"][];
+        };
         /** SimilarOut */
         SimilarOut: {
             /** Blocking */
@@ -1223,6 +1305,21 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** TopicStat */
+        TopicStat: {
+            /** Accuracy */
+            accuracy: number;
+            /** Due */
+            due: number;
+            /** Name */
+            name: string;
+            /** Published */
+            published: number;
+            /** Seen */
+            seen: number;
+            /** Topic Id */
+            topic_id: number;
+        };
         /** UrlIn */
         UrlIn: {
             /** Url */
@@ -1290,6 +1387,28 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VocabItem */
+        VocabItem: {
+            /** Content */
+            content: {
+                [key: string]: unknown;
+            };
+            /** Item Id */
+            item_id: number;
+            /** Level */
+            level: string;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+        };
+        /** VocabPage */
+        VocabPage: {
+            /** Items */
+            items: components["schemas"]["VocabItem"][];
+            /** Total */
+            total: number;
+        };
         /** ExamDetail */
         app__admin__exams__ExamDetail: {
             /** Build Config */
@@ -1337,10 +1456,16 @@ export interface components {
         };
         /** ExamSummary */
         app__user__exams__ExamSummary: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Best Score */
+            best_score: number | null;
             /** Id */
             id: number;
             /** Item Count */
             item_count: number;
+            /** Last Attempt Id */
+            last_attempt_id: number | null;
             /** Title */
             title: string;
         };
@@ -2440,6 +2565,38 @@ export interface operations {
             };
         };
     };
+    attempts_api_attempts_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_attempt_api_attempts__attempt_id__get: {
         parameters: {
             query?: never;
@@ -2795,6 +2952,37 @@ export interface operations {
             };
         };
     };
+    series_api_stats_series_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     queue_api_study_queue_get: {
         parameters: {
             query?: {
@@ -2844,6 +3032,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TopicCard"][];
+                };
+            };
+        };
+    };
+    vocab_api_vocab_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                topic_id?: number | null;
+                level?: ("easy" | "medium" | "hard" | "expert") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VocabPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -22,6 +22,7 @@ from app.embeddings import OpenAiEmbeddings
 from app.generation_runner import GenerationRunner
 from app.llm import OpenAiJsonLlm
 from app.user.exams import router as user_exams_router
+from app.user.library import router as user_library_router
 from app.user.study import router as user_study_router
 from app.user.topics import router as user_topics_router
 
@@ -82,4 +83,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(user_topics_router)
     app.include_router(user_study_router)
     app.include_router(user_exams_router)
+    app.include_router(user_library_router)
     return app

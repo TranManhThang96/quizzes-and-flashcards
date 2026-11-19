@@ -27,6 +27,9 @@ class ExamSummary(BaseModel):
     id: int
     title: str
     item_count: int
+    best_score: int | None
+    attempt_count: int
+    last_attempt_id: int | None
 
 
 class PublicItem(BaseModel):
@@ -145,16 +148,44 @@ async def _attempt_out(db: AsyncSession, attempt: ExamAttempt) -> AttemptOut:
 async def list_exams(
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> list[ExamSummary]:
+    submitted = (
+        ExamAttempt.exam_id == Exam.id,
+        ExamAttempt.user_id == user.id,
+        ExamAttempt.submitted_at.is_not(None),
+    )
+    best = select(func.max(ExamAttempt.score)).where(*submitted).scalar_subquery()
+    count = (
+        select(func.count())
+        .select_from(ExamAttempt)
+        .where(*submitted)
+        .scalar_subquery()
+    )
+    last = (
+        select(ExamAttempt.id)
+        .where(*submitted)
+        .order_by(ExamAttempt.submitted_at.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
     stmt = (
-        select(Exam, func.count(ExamItem.item_id))
+        select(Exam, func.count(ExamItem.item_id), best, count, last)
         .outerjoin(ExamItem, ExamItem.exam_id == Exam.id)
         .where(Exam.status == "published")
         .group_by(Exam.id)
         .order_by(Exam.id)
     )
     return [
-        ExamSummary(id=exam.id, title=exam.title, item_count=count)
-        for exam, count in (await db.execute(stmt)).all()
+        ExamSummary(
+            id=exam.id,
+            title=exam.title,
+            item_count=item_count,
+            best_score=best_score,
+            attempt_count=attempt_count,
+            last_attempt_id=last_attempt_id,
+        )
+        for exam, item_count, best_score, attempt_count, last_attempt_id in (
+            await db.execute(stmt)
+        ).all()
     ]
 
 
