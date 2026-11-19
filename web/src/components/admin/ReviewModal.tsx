@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminApi } from "../../api/endpoints";
 import { ApiError, messageFor } from "../../api/errors";
 import type { Candidate, Job } from "../../api/types";
@@ -39,15 +39,23 @@ export function ReviewModal({
   const [forced, setForced] = useState<Set<number>>(new Set());
   const [activeId, setActiveId] = useState<number | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const initialized = useRef(false);
 
   const candidates = query.data ?? [];
   const active = candidates.find((candidate) => candidate.id === activeId) ?? candidates[0] ?? null;
 
   useEffect(() => {
-    if (!query.data) return;
+    // Seed the selection once per open. Candidate edits replace query data and
+    // must not wipe the boxes the admin already ticked.
+    if (!open) {
+      initialized.current = false;
+      return;
+    }
+    if (!query.data || initialized.current) return;
+    initialized.current = true;
     setSelected(new Set(query.data.filter((candidate) => !candidate.blocking).map((candidate) => candidate.id)));
     setActiveId(query.data.find((candidate) => !candidate.blocking)?.id ?? query.data[0]?.id ?? null);
-  }, [query.data]);
+  }, [open, query.data]);
 
   const commit = useMutation({
     mutationFn: (forcedIds: ReadonlySet<number>) =>

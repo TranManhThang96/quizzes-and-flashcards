@@ -143,13 +143,19 @@ export function ItemEditor({
     const found = validateContent(item.kind, content);
     setErrors(found);
     if (Object.keys(found).length > 0) return;
-    const check = await adminApi.checkDuplicate({
-      topic_id: item.topic_id,
-      level,
-      kind: item.kind as "flashcard" | "vocab" | "question",
-      content,
-      ...(excludeItemId === null ? {} : { exclude_item_id: excludeItemId ?? item.id }),
-    });
+    let check: Awaited<ReturnType<typeof adminApi.checkDuplicate>>;
+    try {
+      check = await adminApi.checkDuplicate({
+        topic_id: item.topic_id,
+        level,
+        kind: item.kind as "flashcard" | "vocab" | "question",
+        content,
+        ...(excludeItemId === null ? {} : { exclude_item_id: excludeItemId ?? item.id }),
+      });
+    } catch (error) {
+      toast.show(messageFor(error), "danger");
+      return;
+    }
     const warnings = check.matches as unknown as DuplicateMatch[];
     if (check.blocking) {
       setMatches(warnings);

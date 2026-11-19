@@ -75,19 +75,10 @@ function EditUserDrawer({ user, onClose }: { user: AdminUser | null; onClose: ()
   const client = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
-  const [role, setRole] = useState<"user" | "admin">("user");
-  const [limit, setLimit] = useState("10");
+  const [role, setRole] = useState<"user" | "admin">(user?.role === "admin" ? "admin" : "user");
+  const [limit, setLimit] = useState(String(user?.daily_new_limit ?? 10));
   const [password, setPassword] = useState("");
-  const [active, setActive] = useState(true);
-  const [loadedId, setLoadedId] = useState<number | null>(null);
-
-  if (user && loadedId !== user.id) {
-    setLoadedId(user.id);
-    setRole(user.role === "admin" ? "admin" : "user");
-    setLimit(String(user.daily_new_limit));
-    setActive(user.is_active);
-    setPassword("");
-  }
+  const [active, setActive] = useState(user?.is_active ?? true);
 
   const patch = useMutation({
     mutationFn: (body: Parameters<typeof adminApi.patchUser>[1]) => adminApi.patchUser(user!.id, body),
@@ -257,7 +248,7 @@ export default function Users() {
         empty={<EmptyState title="Chưa có tài khoản" body="Tạo tài khoản đầu tiên trong drawer." />}
       />
       <CreateUserDrawer open={creating} onClose={() => setCreating(false)} />
-      <EditUserDrawer user={editing} onClose={() => setEditing(null)} />
+      <EditUserDrawer key={editing?.id ?? "none"} user={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }
