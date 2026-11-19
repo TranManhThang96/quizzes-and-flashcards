@@ -8,12 +8,14 @@ export function Drawer({
   title,
   children,
   footer,
+  side = "bottom",
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  side?: "bottom" | "right";
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -29,9 +31,13 @@ export function Drawer({
       ref={ref}
       aria-label={title}
       onClose={onClose}
-      className="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-[520px] rounded-t-3xl border-0 bg-surface p-0 text-fg backdrop:bg-black/40"
+      className={
+        side === "right"
+          ? "fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-[480px] max-w-[92vw] rounded-none border-l border-line bg-surface p-0 text-fg backdrop:bg-black/40"
+          : "fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-[520px] rounded-t-3xl border-0 bg-surface p-0 text-fg backdrop:bg-black/40"
+      }
     >
-      <div className="flex max-h-[85dvh] flex-col">
+      <div className={`flex h-full flex-col ${side === "right" ? "max-h-dvh" : "max-h-[85dvh]"}`}>
         <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
           <h2 className="font-display text-lg font-semibold">{title}</h2>
           <button
