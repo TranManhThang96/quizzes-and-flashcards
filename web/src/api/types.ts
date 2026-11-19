@@ -74,3 +74,7 @@ export type Source = Res<"/api/admin/sources/text", "post", 201>;
 export type SourceListItem = Res<"/api/admin/sources", "get">[number];
 export type Job = Res<"/api/admin/jobs", "get">[number];
 export type JobCreate = Body<"/api/admin/jobs", "post">;
+export type Candidate = Res<"/api/admin/jobs/{job_id}/candidates", "get">[number];
+export type CandidatePatch = Body<"/api/admin/jobs/{job_id}/candidates/{candidate_id}", "patch">;
+export type CommitBody = Body<"/api/admin/jobs/{job_id}/commit", "post">;
+export type CommitResult = Res<"/api/admin/jobs/{job_id}/commit", "post">;

@@ -31,14 +31,26 @@ function matchesFrom(error: unknown): DuplicateMatch[] {
   return Array.isArray(matches) ? (matches as DuplicateMatch[]) : [];
 }
 
+export type SaveItem = (input: { level: Level; content: Content; force: boolean }) => Promise<AdminItem>;
+
 export function ItemEditor({
   item,
   onSaved,
   onOpenItem,
+  saveOverride,
+  excludeItemId,
+  savedMessage = "Đã lưu item",
+  onDiscard,
 }: {
   item: AdminItem;
   onSaved: (item: AdminItem) => void;
   onOpenItem?: (itemId: number) => void;
+  /** Candidates reuse this form but PATCH a candidate instead of an item. */
+  saveOverride?: SaveItem;
+  /** Candidate ids are not item ids; suppress the exclude filter when absent. */
+  excludeItemId?: number | null;
+  savedMessage?: string;
+  onDiscard?: () => void;
 }) {
   const confirm = useConfirm();
   const toast = useToast();
@@ -53,11 +65,13 @@ export function ItemEditor({
 
   const save = useMutation({
     mutationFn: (force: boolean) =>
-      adminApi.patchItem(item.id, { level, content, force }),
+      saveOverride
+        ? saveOverride({ level, content, force })
+        : adminApi.patchItem(item.id, { level, content, force }),
     onSuccess: (next) => {
       setMatches([]);
       setBlocked(false);
-      toast.show("Đã lưu item");
+      toast.show(savedMessage);
       onSaved(next);
     },
     onError: (error) => {
@@ -134,7 +148,7 @@ export function ItemEditor({
       level,
       kind: item.kind as "flashcard" | "vocab" | "question",
       content,
-      exclude_item_id: item.id,
+      ...(excludeItemId === null ? {} : { exclude_item_id: excludeItemId ?? item.id }),
     });
     const warnings = check.matches as unknown as DuplicateMatch[];
     if (check.blocking) {
@@ -332,6 +346,11 @@ export function ItemEditor({
       {save.error && matches.length === 0 ? <p role="alert" className="text-[12px] text-danger">{messageFor(save.error)}</p> : null}
 
       <div className="flex items-center justify-end gap-2 border-t border-line pt-3">
+        {onDiscard ? (
+          <Button size="sm" variant="secondary" className="mr-auto" onClick={onDiscard} disabled={save.isPending}>
+            Bỏ câu này
+          </Button>
+        ) : null}
         <Button size="sm" variant="secondary" onClick={() => setContent({ ...item.content })} disabled={save.isPending}>
           Hoàn tác
         </Button>

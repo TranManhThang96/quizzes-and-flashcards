@@ -14,6 +14,10 @@ import type {
   ExamDetail,
   ExamPreview,
   ExamSummary,
+  Candidate,
+  CandidatePatch,
+  CommitBody,
+  CommitResult,
   Job,
   JobCreate,
   Me,
@@ -136,4 +140,12 @@ export const adminApi = {
     api.get<Job[]>("/api/admin/jobs", query),
   createJob: (body: JobCreate) => api.post<Job>("/api/admin/jobs", body),
   job: (id: number) => api.get<Job>(`/api/admin/jobs/${id}`),
+  candidates: (jobId: number) =>
+    api.get<Candidate[]>(`/api/admin/jobs/${jobId}/candidates`),
+  patchCandidate: (jobId: number, candidateId: number, body: CandidatePatch) =>
+    api.patch<Candidate>(`/api/admin/jobs/${jobId}/candidates/${candidateId}`, body),
+  discardCandidate: (jobId: number, candidateId: number) =>
+    api.delete(`/api/admin/jobs/${jobId}/candidates/${candidateId}`),
+  commitJob: (jobId: number, body: CommitBody) =>
+    api.post<CommitResult>(`/api/admin/jobs/${jobId}/commit`, body),
 };
