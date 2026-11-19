@@ -120,7 +120,7 @@ export function DataTable<T extends { id: number }>({
   };
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+    <div className="max-h-[70vh] overflow-auto rounded-lg border border-line bg-surface">
       <table className="w-full border-collapse text-left text-[13px]">
         <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-muted">
           <tr>
