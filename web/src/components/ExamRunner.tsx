@@ -3,8 +3,18 @@ import { useState } from "react";
 import { userApi } from "../api/endpoints";
 import { messageFor } from "../api/errors";
 import type { Attempt, AttemptItem } from "../api/types";
-import { answeredCount, firstUnanswered, formatResult } from "../lib/exam";
+import {
+  answeredCount,
+  firstUnanswered,
+  formatResult,
+  onlyWrong,
+  resultCounts,
+} from "../lib/exam";
+import { ScoreRing } from "./app/ScoreRing";
 import { Button, Card, ErrorNote, LinkButton } from "./ui";
+import { Confirm } from "./ui/Confirm";
+import { Drawer } from "./ui/Drawer";
+import { Icon } from "./ui/icon";
 
 interface Props {
   title: string;
@@ -24,6 +34,8 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   const [local, setLocal] = useState<Record<number, string>>({});
   const [saveState, setSaveState] = useState<Record<number, SaveState>>({});
   const [index, setIndex] = useState(() => firstUnanswered(initial.items, {}));
+  const [gridOpen, setGridOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const submitted = attempt.submitted_at !== null;
 
@@ -37,7 +49,11 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
 
   const submit = useMutation({
     mutationFn: () => userApi.submitAttempt(attempt.id),
-    onSuccess: (graded) => setAttempt(graded),
+    onSuccess: (graded) => {
+      setConfirmOpen(false);
+      setGridOpen(false);
+      setAttempt(graded);
+    },
   });
 
   if (submitted) {
@@ -50,8 +66,10 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   const chosen = local[item.item_id] ?? item.saved_answer ?? null;
   const state = saveState[item.item_id];
   const answered = answeredCount(items, local);
+  const remaining = items.length - answered;
   const anyFailed = Object.values(saveState).includes("failed");
   const last = index === items.length - 1;
+  const percent = items.length === 0 ? 0 : (answered / items.length) * 100;
 
   const choose = (option: string) => {
     setLocal((l) => ({ ...l, [item.item_id]: option }));
@@ -59,12 +77,36 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   };
 
   return (
-    <div className="grid gap-4">
-      <div>
-        <h1 className="font-display text-xl font-semibold">{title}</h1>
-        <p className="text-sm text-muted" aria-live="polite">
-          Câu {index + 1}/{items.length} · đã trả lời {answered}/{items.length}
-        </p>
+    <div className="grid gap-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h1 className="truncate font-display text-xl font-semibold">{title}</h1>
+          <p className="text-sm text-muted" aria-live="polite">
+            Câu {index + 1}/{items.length} · đã trả lời {answered}/{items.length}
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          className="min-h-11 shrink-0 px-3 text-sm"
+          onClick={() => setGridOpen(true)}
+        >
+          <Icon name="layers" size={16} />
+          Danh sách câu
+        </Button>
+      </div>
+
+      <div
+        role="progressbar"
+        aria-valuenow={answered}
+        aria-valuemin={0}
+        aria-valuemax={items.length}
+        aria-label="Số câu đã trả lời"
+        className="h-2 overflow-hidden rounded-full bg-surface-2"
+      >
+        <div
+          className="h-full rounded-full bg-accent transition-[width] duration-200"
+          style={{ width: `${percent}%` }}
+        />
       </div>
 
       <Card>
@@ -116,41 +158,16 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
         </Button>
       </div>
 
-      <nav aria-label="Chọn câu" className="flex flex-wrap gap-2">
-        {items.map((entry, i) => {
-          const done = (local[entry.item_id] ?? entry.saved_answer) != null;
-          return (
-            <button
-              key={entry.item_id}
-              type="button"
-              aria-current={i === index ? "step" : undefined}
-              aria-label={`Câu ${i + 1}${done ? ", đã trả lời" : ", chưa trả lời"}`}
-              onClick={() => setIndex(i)}
-              className={`size-11 rounded-xl border-2 text-sm ${
-                i === index ? "border-accent" : "border-line"
-              } ${done ? "bg-accent-soft" : "bg-surface"}`}
-            >
-              {i + 1}
-            </button>
-          );
-        })}
-      </nav>
-
       {last || answered === items.length ? (
         <div className="grid gap-2">
-          {answered < items.length ? (
-            <p className="text-warn">
-              Còn {items.length - answered} câu chưa trả lời. Câu bỏ trống tính là sai.
-            </p>
-          ) : null}
           {anyFailed ? (
             <p className="text-danger">Có câu chưa lưu được. Lưu lại trước khi nộp.</p>
           ) : null}
           <Button
             disabled={submit.isPending || anyFailed || save.isPending}
-            onClick={() => submit.mutate()}
+            onClick={() => setConfirmOpen(true)}
           >
-            {submit.isPending ? "Đang nộp…" : "Nộp bài"}
+            Nộp bài
           </Button>
           {submit.error ? (
             <p role="alert" className="text-danger">
@@ -159,6 +176,60 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
           ) : null}
         </div>
       ) : null}
+
+      <Drawer
+        open={gridOpen}
+        onClose={() => setGridOpen(false)}
+        title="Danh sách câu"
+        footer={
+          <Button
+            variant="secondary"
+            className="w-full"
+            onClick={() => setGridOpen(false)}
+          >
+            Đóng
+          </Button>
+        }
+      >
+        <div className="grid grid-cols-5 gap-2">
+          {items.map((entry, i) => {
+            const done = (local[entry.item_id] ?? entry.saved_answer) != null;
+            return (
+              <button
+                key={entry.item_id}
+                type="button"
+                aria-current={i === index ? "step" : undefined}
+                aria-label={`Câu ${i + 1}${done ? ", đã trả lời" : ", chưa trả lời"}`}
+                onClick={() => {
+                  setIndex(i);
+                  setGridOpen(false);
+                }}
+                className={`grid aspect-square place-content-center rounded-xl border-2 text-sm ${
+                  i === index ? "border-accent" : "border-line"
+                } ${done ? "bg-accent-soft" : "bg-surface"}`}
+              >
+                {i + 1}
+              </button>
+            );
+          })}
+        </div>
+      </Drawer>
+
+      <Confirm
+        open={confirmOpen}
+        title="Nộp bài?"
+        body={
+          remaining > 0
+            ? `Còn ${remaining} câu chưa trả lời; câu bỏ trống tính là sai.`
+            : "Bạn đã trả lời tất cả các câu."
+        }
+        confirmLabel="Nộp bài"
+        busy={submit.isPending}
+        onConfirm={() => submit.mutate()}
+        onCancel={() => {
+          if (!submit.isPending) setConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }
@@ -172,18 +243,62 @@ function ExamResult({
   attempt: Attempt;
   onLeave: () => void;
 }) {
+  const [wrongOnly, setWrongOnly] = useState(false);
+  const counts = resultCounts(attempt.items);
+  const shown = wrongOnly ? onlyWrong(attempt.items) : attempt.items;
+
   return (
     <div className="grid gap-4">
       <h1 className="font-display text-2xl font-semibold">{title}</h1>
-      <Card className="grid gap-1">
+      <Card className="grid justify-items-center gap-3 text-center">
         <p className="text-sm text-muted">Kết quả</p>
-        <p className="text-2xl font-semibold" data-testid="exam-result">
+        <ScoreRing
+          score={attempt.score}
+          correct={counts.correct}
+          total={attempt.items.length}
+        />
+        <div className="flex flex-wrap justify-center gap-2 text-sm">
+          <span className="rounded-full bg-ok-soft px-3 py-1 font-medium text-ok">
+            Đúng {counts.correct}
+          </span>
+          <span className="rounded-full bg-danger-soft px-3 py-1 font-medium text-danger">
+            Sai {counts.wrong}
+          </span>
+          <span className="rounded-full bg-surface-2 px-3 py-1 font-medium text-muted">
+            Bỏ trống {counts.blank}
+          </span>
+        </div>
+        <p className="text-sm text-muted" data-testid="exam-result">
           {formatResult(attempt.items, attempt.score)}
         </p>
-        <p className="text-muted">Câu sai sẽ vào mục Ôn câu sai sau 10 phút.</p>
+        <p className="text-sm text-muted">Câu sai sẽ vào mục Ôn câu sai sau 10 phút.</p>
       </Card>
-      <ol className="grid gap-3">
-        {attempt.items.map((item) => (
+
+      <div className="inline-flex w-fit rounded-full border border-line bg-surface p-0.5 text-sm">
+        <button
+          type="button"
+          onClick={() => setWrongOnly(false)}
+          aria-pressed={!wrongOnly}
+          className={`min-h-9 rounded-full px-3 ${
+            !wrongOnly ? "bg-accent-soft font-semibold text-accent" : "text-muted"
+          }`}
+        >
+          Tất cả {attempt.items.length}
+        </button>
+        <button
+          type="button"
+          onClick={() => setWrongOnly(true)}
+          aria-pressed={wrongOnly}
+          className={`min-h-9 rounded-full px-3 ${
+            wrongOnly ? "bg-accent-soft font-semibold text-accent" : "text-muted"
+          }`}
+        >
+          Sai
+        </button>
+      </div>
+
+      <ol className="grid gap-2">
+        {shown.map((item) => (
           <li key={item.item_id}>
             <ResultItem item={item} />
           </li>
@@ -198,16 +313,32 @@ function ExamResult({
 
 function ResultItem({ item }: { item: AttemptItem }) {
   const right = item.correct === true;
+  const [open, setOpen] = useState(!right);
   return (
-    <Card className="grid gap-1">
-      <p className="font-semibold">
-        {item.position}. {item.prompt}
-      </p>
-      <p className={right ? "text-ok" : "text-danger"}>
-        {right ? "Đúng" : "Sai"} · bạn chọn: {item.saved_answer ?? "(bỏ trống)"}
-      </p>
-      {!right && item.answer ? <p>Đáp án: {item.answer}</p> : null}
-      {item.explanation ? <p className="text-muted">{item.explanation}</p> : null}
-    </Card>
+    <details
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className="rounded-card border border-line bg-surface p-4"
+    >
+      <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+        <span className="font-medium">
+          {item.position}. {item.prompt}
+        </span>
+        <span
+          className={`shrink-0 text-sm font-medium ${
+            right ? "text-ok" : "text-danger"
+          }`}
+        >
+          {right ? "Đúng" : item.saved_answer === null ? "Bỏ trống" : "Sai"}
+        </span>
+      </summary>
+      <div className="grid gap-1 pt-2 text-sm">
+        <p>Bạn chọn: {item.saved_answer ?? "(bỏ trống)"}</p>
+        {!right && item.answer ? <p>Đáp án: {item.answer}</p> : null}
+        {item.explanation ? (
+          <p className="text-muted">{item.explanation}</p>
+        ) : null}
+      </div>
+    </details>
   );
 }

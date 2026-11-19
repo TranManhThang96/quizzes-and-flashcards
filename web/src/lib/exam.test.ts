@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AttemptItem } from "../api/types";
-import { answeredCount, countCorrect, firstUnanswered, formatResult, formatScore } from "./exam";
+import { answeredCount, countCorrect, firstUnanswered, formatResult, formatScore, onlyWrong, resultCounts } from "./exam";
 
 function item(item_id: number, saved: string | null, correct: boolean | null = null): AttemptItem {
   return {
@@ -42,5 +42,15 @@ describe("exam helpers", () => {
     expect(firstUnanswered(items, {})).toBe(1);
     expect(firstUnanswered(items, { 2: "b" })).toBe(2);
     expect(firstUnanswered(items, { 2: "b", 3: "a" })).toBe(0);
+  });
+
+  it("splits a graded attempt into right, wrong and blank", () => {
+    const items = [item(1, "a", true), item(2, "b", false), item(3, null, false), item(4, null, true)];
+    expect(resultCounts(items)).toEqual({ correct: 2, wrong: 1, blank: 1 });
+  });
+
+  it("filters to the questions that were not correct", () => {
+    const items = [item(1, "a", true), item(2, "b", false), item(3, null, false)];
+    expect(onlyWrong(items).map((entry) => entry.item_id)).toEqual([2, 3]);
   });
 });
