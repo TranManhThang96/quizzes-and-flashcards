@@ -3,7 +3,7 @@ import { useState } from "react";
 import { adminApi, qk } from "../../api/endpoints";
 import type { AdminExamSummary } from "../../api/types";
 import { ExamBuilder } from "../../components/ExamBuilder";
-import { itemTitle } from "../../components/ItemViews";
+import { itemTitle } from "../../lib/itemText";
 import { Button, Card, ErrorNote, PageTitle, Spinner } from "../../components/ui";
 
 function ExamRow({ exam }: { exam: AdminExamSummary }) {

@@ -730,6 +730,17 @@
             "title": "Level",
             "type": "string"
           },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
           "status": {
             "title": "Status",
             "type": "string"
@@ -752,6 +763,7 @@
           "content",
           "status",
           "content_hash",
+          "source_id",
           "created_at",
           "updated_at"
         ],

@@ -49,6 +49,22 @@ export type AttemptItem = Attempt["items"][number];
 
 export type AdminOverview = Res<"/api/admin/overview", "get">;
 export type AdminItem = Res<"/api/admin/items", "get">[number];
+export type DuplicateResult = Res<"/api/admin/items/check-duplicate", "post">;
+
+/** `find_matches` rows are free-form in OpenAPI, so pin the contract here. */
+export interface DuplicateMatch {
+  item_id: number;
+  topic_id: number;
+  topic_name: string;
+  level: string;
+  kind: string;
+  title: string;
+  status: string;
+  similarity: number;
+  source: string;
+  same_topic: boolean;
+  blocking: boolean;
+}
 export type AdminExamSummary = Res<"/api/admin/exams", "get">[number];
 export type AdminExamDetail = Res<"/api/admin/exams/{exam_id}", "get">;
 export type ExamPreview = Res<"/api/admin/exams/preview", "post">;

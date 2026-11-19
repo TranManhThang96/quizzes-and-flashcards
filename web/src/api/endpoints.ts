@@ -7,6 +7,7 @@ import type {
   AdminOverview,
   AdminTopic,
   AdminUser,
+  DuplicateResult,
   Attempt,
   AttemptSummary,
   Body,
@@ -101,6 +102,9 @@ export const adminApi = {
   deleteTopic: (id: number) => api.delete(`/api/admin/topics/${id}`),
 
   items: (query: Query<"/api/admin/items">) => api.get<AdminItem[]>("/api/admin/items", query),
+  item: (id: number) => api.get<AdminItem>(`/api/admin/items/${id}`),
+  checkDuplicate: (body: Body<"/api/admin/items/check-duplicate", "post">) =>
+    api.post<DuplicateResult>("/api/admin/items/check-duplicate", body),
   createItem: (body: Body<"/api/admin/items", "post">) =>
     api.post<AdminItem>("/api/admin/items", body),
   patchItem: (id: number, body: Body<"/api/admin/items/{item_id}", "patch">) =>

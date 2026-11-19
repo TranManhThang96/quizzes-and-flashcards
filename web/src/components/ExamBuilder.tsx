@@ -11,7 +11,7 @@ import {
   type BuildRow,
 } from "../lib/examBuilder";
 import { LEVELS, type Level } from "../lib/levels";
-import { itemTitle } from "./ItemViews";
+import { itemTitle } from "../lib/itemText";
 import { Button, Card, ErrorNote, Field, inputClass } from "./ui";
 
 /** Rows shown as strings so a half-typed count never becomes NaN in state. */

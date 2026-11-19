@@ -999,6 +999,8 @@ export interface components {
             kind: string;
             /** Level */
             level: string;
+            /** Source Id */
+            source_id: number | null;
             /** Status */
             status: string;
             /** Topic Id */

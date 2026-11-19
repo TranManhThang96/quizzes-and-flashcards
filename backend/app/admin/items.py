@@ -65,6 +65,7 @@ class ItemOut(BaseModel):
     content: dict[str, Any]
     status: str
     content_hash: str
+    source_id: int | None
     created_at: datetime
     updated_at: datetime
 
