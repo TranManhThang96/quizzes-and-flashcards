@@ -1,81 +1,70 @@
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime
 from typing import Literal
+
+from fsrs import Card, Rating, Scheduler, State
 
 Grade = Literal["again", "hard", "good", "easy"]
 
-INITIAL_EASE = 2.5
-MIN_EASE = 1.3
-RELEARN_DELAY = timedelta(minutes=10)
+_RATING: dict[Grade, Rating] = {
+    "again": Rating.Again,
+    "hard": Rating.Hard,
+    "good": Rating.Good,
+    "easy": Rating.Easy,
+}
+
+# No learning or relearning steps: every review schedules whole days, so a card
+# comes back at most once a day and the daily queue never re-inserts cards.
+SCHEDULER = Scheduler(learning_steps=(), relearning_steps=())
 
 
 @dataclass(frozen=True)
 class SrsState:
     due_at: datetime
-    interval_days: int = 0
-    ease: float = INITIAL_EASE
+    state: int = State.Learning.value
+    step: int | None = 0
+    stability: float | None = None
+    difficulty: float | None = None
+    last_review: datetime | None = None
     reps: int = 0
     lapses: int = 0
-
-
-def _round(value: float) -> int:
-    """Round half up. Python's round() is banker's rounding: round(12.5) == 12."""
-    return int(value + 0.5)
 
 
 def new_state(now: datetime) -> SrsState:
     return SrsState(due_at=now)
 
 
-def _later(now: datetime, interval_days: int) -> datetime:
-    return now + timedelta(days=interval_days)
+def _utc(value: datetime | None) -> datetime | None:
+    # fsrs rejects any datetime whose offset is not zero.
+    return value.astimezone(UTC) if value is not None else None
 
 
-def schedule(state: SrsState, grade: Grade, now: datetime) -> SrsState:
+def schedule(
+    state: SrsState,
+    grade: Grade,
+    now: datetime,
+    *,
+    scheduler: Scheduler = SCHEDULER,
+) -> SrsState:
     """The only place that decides when an item comes back."""
-    if grade == "again":
-        return SrsState(
-            due_at=now + RELEARN_DELAY,
-            interval_days=0,
-            ease=max(MIN_EASE, state.ease - 0.2),
-            reps=0,
-            lapses=state.lapses + 1,
-        )
-    if grade == "hard":
-        interval = max(1, _round(state.interval_days * 1.2))
-        return SrsState(
-            due_at=_later(now, interval),
-            interval_days=interval,
-            ease=max(MIN_EASE, state.ease - 0.15),
-            reps=state.reps,
-            lapses=state.lapses,
-        )
-    if grade == "good":
-        if state.reps == 0:
-            interval = 1
-        elif state.reps == 1:
-            interval = 3
-        else:
-            interval = max(1, _round(state.interval_days * state.ease))
-        return SrsState(
-            due_at=_later(now, interval),
-            interval_days=interval,
-            ease=state.ease,
-            reps=state.reps + 1,
-            lapses=state.lapses,
-        )
-    # easy: take the good interval, then add a day and a 30% bonus.
-    if state.reps == 0:
-        base = 1
-    elif state.reps == 1:
-        base = 3
-    else:
-        base = max(1, _round(state.interval_days * state.ease))
-    interval = max(base + 1, _round(base * 1.3))
+    card = Card(
+        # Passing an id stops the library from sleeping 1 ms to mint one.
+        card_id=0,
+        state=State(state.state),
+        step=state.step,
+        stability=state.stability,
+        difficulty=state.difficulty,
+        due=state.due_at.astimezone(UTC),
+        last_review=_utc(state.last_review),
+    )
+    updated, _ = scheduler.review_card(card, _RATING[grade], now.astimezone(UTC))
     return SrsState(
-        due_at=_later(now, interval),
-        interval_days=interval,
-        ease=state.ease + 0.15,
+        due_at=updated.due,
+        state=updated.state.value,
+        step=updated.step,
+        stability=updated.stability,
+        difficulty=updated.difficulty,
+        last_review=updated.last_review,
         reps=state.reps + 1,
-        lapses=state.lapses,
+        lapses=state.lapses + (1 if grade == "again" else 0),
     )
