@@ -20,6 +20,7 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 
 ## Mục lục
 
+- [Hướng dẫn sử dụng](huong-dan-su-dung.md)
 - [Triển khai](architecture/deploy.md)
 - [Giao diện web](architecture/frontend.md)
 - [Hướng dẫn chạy local](huong-dan-chay-local.md)
