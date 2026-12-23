@@ -28,8 +28,11 @@ class ReviewStateOut(BaseModel):
 
     item_id: int
     due_at: datetime
-    interval_days: int
-    ease: float
+    state: int
+    step: int | None
+    stability: float | None
+    difficulty: float | None
+    last_review: datetime | None
     reps: int
     lapses: int
 

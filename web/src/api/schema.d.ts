@@ -1176,21 +1176,27 @@ export interface components {
         };
         /** ReviewStateOut */
         ReviewStateOut: {
+            /** Difficulty */
+            difficulty: number | null;
             /**
              * Due At
              * Format: date-time
              */
             due_at: string;
-            /** Ease */
-            ease: number;
-            /** Interval Days */
-            interval_days: number;
             /** Item Id */
             item_id: number;
             /** Lapses */
             lapses: number;
+            /** Last Review */
+            last_review: string | null;
             /** Reps */
             reps: number;
+            /** Stability */
+            stability: number | null;
+            /** State */
+            state: number;
+            /** Step */
+            step: number | null;
         };
         /** SeriesOut */
         SeriesOut: {

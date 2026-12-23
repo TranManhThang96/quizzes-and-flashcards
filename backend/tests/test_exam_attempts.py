@@ -147,8 +147,9 @@ async def test_submit_grades_once_and_updates_review_states(
             for state in (await s.execute(select(ReviewState))).scalars()
         }
     wrong = states[third["item_id"]]
-    assert wrong.lapses == 1 and wrong.reps == 0
-    assert wrong.due_at <= datetime.now(UTC) + timedelta(minutes=11)
+    assert wrong.lapses == 1 and wrong.reps == 1
+    # No relearning steps: a wrong answer comes back tomorrow, not in 10 minutes.
+    assert wrong.due_at > datetime.now(UTC) + timedelta(hours=23)
     assert states[first["item_id"]].reps == 1
     assert states[first["item_id"]].lapses == 0
 

@@ -1230,18 +1230,21 @@
       },
       "ReviewStateOut": {
         "properties": {
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
           "due_at": {
             "format": "date-time",
             "title": "Due At",
             "type": "string"
-          },
-          "ease": {
-            "title": "Ease",
-            "type": "number"
-          },
-          "interval_days": {
-            "title": "Interval Days",
-            "type": "integer"
           },
           "item_id": {
             "title": "Item Id",
@@ -1251,16 +1254,57 @@
             "title": "Lapses",
             "type": "integer"
           },
+          "last_review": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Review"
+          },
           "reps": {
             "title": "Reps",
             "type": "integer"
+          },
+          "stability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stability"
+          },
+          "state": {
+            "title": "State",
+            "type": "integer"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "required": [
           "item_id",
           "due_at",
-          "interval_days",
-          "ease",
+          "state",
+          "step",
+          "stability",
+          "difficulty",
+          "last_review",
           "reps",
           "lapses"
         ],

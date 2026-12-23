@@ -24,8 +24,8 @@ async def test_answering_creates_a_state_and_a_log(
     assert resp.status_code == 200
     body = resp.json()
     assert body["item_id"] == item.id
-    assert body["interval_days"] == 1 and body["reps"] == 1
-    assert body["ease"] == 2.5 and body["lapses"] == 0
+    assert body["state"] == 2 and body["reps"] == 1 and body["lapses"] == 0
+    assert body["last_review"] is not None and body["stability"] > 0
 
     async with app.state.sessionmaker() as s:
         assert isinstance(await s.get(ReviewState, (user.id, item.id)), ReviewState)
@@ -51,9 +51,9 @@ async def test_grades_accumulate_across_answers(
         assert resp.status_code == 200
 
     body = resp.json()
-    assert body["reps"] == 2
-    assert body["interval_days"] == 4  # 3 * 1.2 = 3.6 -> 4
-    assert body["ease"] < 2.5
+    # Every review counts, including the hard one; none was a lapse.
+    assert body["reps"] == 3 and body["lapses"] == 0
+    assert body["state"] == 2
 
 
 async def test_a_question_only_takes_good_or_again(

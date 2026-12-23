@@ -4,8 +4,10 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Double,
     ForeignKey,
     Index,
+    SmallInteger,
     String,
     func,
 )
@@ -17,7 +19,7 @@ from app.models.base import Base
 class ReviewState(Base):
     __tablename__ = "review_states"
     __table_args__ = (
-        CheckConstraint("ease >= 1.3", name="ease"),
+        CheckConstraint("state in (1, 2, 3)", name="state"),
         Index("ix_review_states_user_due", "user_id", "due_at"),
     )
 
@@ -28,8 +30,13 @@ class ReviewState(Base):
         ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
     )
     due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    interval_days: Mapped[int] = mapped_column(default=0, server_default="0")
-    ease: Mapped[float] = mapped_column(default=2.5, server_default="2.5")
+    # FSRS card: 1 Learning, 2 Review, 3 Relearning. A row with no review yet is
+    # Learning at step 0 with no stability, which FSRS treats as a new card.
+    state: Mapped[int] = mapped_column(SmallInteger, default=1, server_default="1")
+    step: Mapped[int | None] = mapped_column(default=0, server_default="0")
+    stability: Mapped[float | None] = mapped_column(Double)
+    difficulty: Mapped[float | None] = mapped_column(Double)
+    last_review: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     reps: Mapped[int] = mapped_column(default=0, server_default="0")
     lapses: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(

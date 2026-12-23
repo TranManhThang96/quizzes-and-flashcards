@@ -34,8 +34,11 @@ async def apply_review(
     current = (
         SrsState(
             due_at=row.due_at,
-            interval_days=row.interval_days,
-            ease=row.ease,
+            state=row.state,
+            step=row.step,
+            stability=row.stability,
+            difficulty=row.difficulty,
+            last_review=row.last_review,
             reps=row.reps,
             lapses=row.lapses,
         )
@@ -44,22 +47,16 @@ async def apply_review(
     )
     updated = schedule(current, grade, now)
     if row is None:
-        row = ReviewState(
-            user_id=user_id,
-            item_id=item_id,
-            due_at=updated.due_at,
-            interval_days=updated.interval_days,
-            ease=updated.ease,
-            reps=updated.reps,
-            lapses=updated.lapses,
-        )
+        row = ReviewState(user_id=user_id, item_id=item_id)
         db.add(row)
-    else:
-        row.due_at = updated.due_at
-        row.interval_days = updated.interval_days
-        row.ease = updated.ease
-        row.reps = updated.reps
-        row.lapses = updated.lapses
+    row.due_at = updated.due_at
+    row.state = updated.state
+    row.step = updated.step
+    row.stability = updated.stability
+    row.difficulty = updated.difficulty
+    row.last_review = updated.last_review
+    row.reps = updated.reps
+    row.lapses = updated.lapses
 
     db.add(
         ReviewLog(
