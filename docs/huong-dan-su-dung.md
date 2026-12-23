@@ -46,7 +46,7 @@ lần để cài `pgvector` và `pg_trgm`.
 |---|---|
 | **Hôm nay** (`/`) | vòng tiến độ `đã ôn/(đã ôn + đến hạn + mới)`, dải 7 ngày, 3 số (đến hạn, mới, chuỗi), tiến độ từng chủ đề, card câu sai và đề gần nhất. Nút làm mới ở góc phải |
 | **Ôn** (`/study`) | phiên ôn. Chip chủ đề/level giữ bộ lọc trên URL (`/study?topic_id=1&level=easy`); segmented **Tất cả / Câu sai** |
-| **Câu sai** (`/review-wrong`) | các câu từng trả lời sai và đã đến hạn (sai quay lại sau 10 phút) |
+| **Câu sai** (`/review-wrong`) | các câu từng trả lời sai và đã đến hạn (sai quay lại từ ngày hôm sau) |
 | **Đề** (`/exams`) | hai tab **Có thể làm** (điểm cao nhất, số lần làm) và **Lịch sử** (mở lại bài đã nộp) |
 | **Từ vựng** (`/vocab`) | tìm từ (debounce 300ms), lọc chủ đề/level, bấm một từ để mở chi tiết + phát âm. Tìm khớp nguyên văn trên headword và **phân biệt dấu**: gõ `kiên`, không phải `kien`; không tìm trong nghĩa |
 | **Thống kê** (`/stats`) | 7/30 ngày: lượt ôn, độ chính xác, chuỗi, đến hạn; biểu đồ cột + đường độ chính xác; heatmap 12 tuần; tiến độ chủ đề |
@@ -56,8 +56,9 @@ Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Thống kê**. Tab
 ### Một lượt ôn
 
 - **Thẻ / từ vựng**: chạm vào thẻ (hoặc `Space`/`Enter`) để lật, rồi chọn một trong bốn mức —
-  **Lại** (phím 1), **Khó** (2), **Được** (3), **Dễ** (4). Mức quyết định lần gặp sau: Lại → 10 phút
-  nữa, Được → 1 ngày, 3 ngày, rồi giãn theo `ease`.
+  **Lại** (phím 1), **Khó** (2), **Được** (3), **Dễ** (4). Mức quyết định lần gặp sau theo
+  FSRS: câu mới Lại/Khó → 1 ngày, Được → 2 ngày, Dễ → khoảng 8 ngày; nhớ tốt thì khoảng
+  cách giãn dần (xem [SRS](architecture/srs.md)).
 - **Kéo/vuốt** trên thẻ đã lật: sang phải = **Được**, sang trái = **Lại**.
 - **Câu hỏi**: chọn một đáp án → hiện ngay đúng/sai và giải thích → bấm **Tiếp tục**
   (đúng tính là "Được", sai tính là "Lại").
@@ -74,7 +75,7 @@ Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Thống kê**. Tab
 vẫn làm tiếp được. Nút **Danh sách câu** mở bảng số câu để nhảy nhanh. Bấm **Nộp bài**: nếu còn
 câu trống, hộp xác nhận nêu đúng số câu bỏ trống (tính là sai). Kết quả có vòng điểm, chip
 đúng/sai/bỏ trống, bộ lọc **Sai**, và từng câu mở ra để xem đáp án đúng + giải thích.
-Câu sai tự vào **Câu sai** sau 10 phút. Bài đã nộp mở lại từ tab **Lịch sử**; làm lại đề sẽ tạo
+Câu sai tự vào **Câu sai** từ ngày hôm sau. Bài đã nộp mở lại từ tab **Lịch sử**; làm lại đề sẽ tạo
 lượt mới. Không giới hạn thời gian, không giới hạn số lần làm.
 
 ### Giao diện, cài app, offline

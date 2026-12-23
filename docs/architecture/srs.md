@@ -1,19 +1,40 @@
 # SRS: cách tính lịch ôn
 
-Hàm duy nhất quyết định lịch là `backend/app/srs.py:schedule(state, grade, now)`.
+Hàm duy nhất quyết định lịch là `backend/app/srs.py:schedule(state, grade, now)`, bọc
+thư viện [`fsrs`](https://github.com/open-spaced-repetition/py-fsrs) bản 6.3.4 (pin).
 Đổi tham số ở đây, không rải logic sang router.
 
-Trạng thái mới: `ease = 2.5`, `reps = 0`, `lapses = 0`, `interval_days = 0`, `due_at = now`.
+## Cấu hình
 
-| Lần chấm | `interval_days` | `ease` | `reps` | `lapses` | `due_at` |
-|---|---|---|---|---|---|
-| `again` | 0 | `max(1.3, ease - 0.2)` | 0 | +1 | `now + 10 phút` |
-| `hard` | `max(1, round(interval_days * 1.2))` | `max(1.3, ease - 0.15)` | giữ | giữ | `now + interval_days` |
-| `good` | `1` nếu `reps = 0`, `3` nếu `reps = 1`, còn lại `round(interval_days * ease)` | giữ | +1 | giữ | `now + interval_days` |
-| `easy` | `max(g + 1, round(g * 1.3))` với `g` là interval của `good` | +0.15 | +1 | giữ | `now + interval_days` |
+`Scheduler(learning_steps=(), relearning_steps=())`: `desired_retention = 0.9`, trọng số
+mặc định của thư viện, fuzzing bật (chỉ áp cho khoảng ≥ 3 ngày). Không có learning step
+nên mọi lượt chấm đều xếp lịch theo ngày: một câu gặp tối đa một lần mỗi ngày.
 
-`round` là làm tròn nửa lên (`12.5 -> 13`), không phải banker's rounding của Python.
+## Trạng thái
 
-Câu quiz chỉ nhận `good` (đúng) hoặc `again` (sai); `hard`/`easy` chỉ dành cho thẻ.
+| Cột | Ý nghĩa |
+|---|---|
+| `state` | 1 Learning (chưa ôn lần nào), 2 Review, 3 Relearning (không dùng khi không có relearning step) |
+| `step` | bước learning; `0` khi chưa ôn, `NULL` khi ở Review |
+| `stability`, `difficulty` | tham số FSRS; `NULL` khi chưa ôn |
+| `due_at`, `last_review` | lần đến hạn kế tiếp, lần ôn gần nhất |
+| `reps` | số lượt ôn (mọi grade) |
+| `lapses` | số lần chấm `again`; `> 0` thì câu vào **Câu sai** khi đến hạn |
 
-Đổi sang FSRS sau này chỉ cần thay thân `schedule` và thêm migration cho cột mới.
+Grade → rating: `again=1`, `hard=2`, `good=3`, `easy=4`. Câu quiz chỉ nhận `good` (đúng)
+hoặc `again` (sai); `hard`/`easy` chỉ dành cho thẻ.
+
+## Ví dụ (fuzzing tắt)
+
+| Lượt | Lần gặp sau |
+|---|---|
+| Câu mới: `again` / `hard` / `good` / `easy` | 1 / 1 / 2 / 8 ngày |
+| `good` rồi `good` đúng hạn | thêm 11 ngày |
+| `good` rồi `again` đúng hạn | 1 ngày |
+
+## Migration từ SM-2
+
+Migration `0009` replay toàn bộ `review_logs` theo thời gian qua FSRS (fuzzing tắt) để
+dựng lại `review_states`; dòng không có log giữ `due_at` và bắt đầu như câu mới ở lượt
+ôn kế tiếp. Migration không import `app.*`. Backup trước khi upgrade: downgrade chỉ
+khôi phục cột SM-2 với giá trị xấp xỉ (`ease = 2.5`).

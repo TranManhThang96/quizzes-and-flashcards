@@ -287,7 +287,7 @@ function ExamResult({
         <p className="text-sm text-muted" data-testid="exam-result">
           {formatResult(attempt.items, attempt.score)}
         </p>
-        <p className="text-sm text-muted">Câu sai sẽ vào mục Ôn câu sai sau 10 phút.</p>
+        <p className="text-sm text-muted">Câu sai sẽ vào mục Ôn câu sai từ ngày mai.</p>
       </Card>
 
       <div className="inline-flex w-fit rounded-full border border-line bg-surface p-0.5 text-sm">

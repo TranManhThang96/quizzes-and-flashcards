@@ -53,7 +53,7 @@ export default function ReviewWrong() {
         </span>
       </div>
       {wrong.data.length === 0 ? (
-        <Card>Chưa có câu sai nào đến hạn. Câu sai xuất hiện lại sau 10 phút.</Card>
+        <Card>Chưa có câu sai nào đến hạn. Câu sai xuất hiện lại từ ngày hôm sau.</Card>
       ) : (
         <StudySession
           cards={wrong.data}
