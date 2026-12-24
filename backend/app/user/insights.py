@@ -27,13 +27,14 @@ class TopicInsightOut(BaseModel):
 class BlindSpotOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    item_id: int
+    concept_id: int
+    concept_title: str
     topic_id: int
     topic_name: str
-    title: str
     count: int
     last_at: datetime
     avg_confidence: float
+    question_ids: list[int]
 
 
 class KnowledgeOut(BaseModel):

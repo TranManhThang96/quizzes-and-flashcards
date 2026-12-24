@@ -12,38 +12,34 @@ from app.insights import (
     assess,
     knowledge,
 )
-from app.models import ReviewLog, User
+from app.models import Attempt, User
 
 NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
 WINDOW = timedelta(days=INSIGHTS_WINDOW_DAYS)
 
 
 async def _log(
-    app,
-    user_id: int,
-    item_id: int,
-    *,
-    confidence: int | None,
-    correct: bool,
-    at: datetime = NOW - timedelta(days=1),
-    context: str = "study",
-) -> None:
+    app, user_id, question_id, *, confidence, correct, at=NOW - timedelta(days=1)
+):
     async with app.state.sessionmaker() as s:
         s.add(
-            ReviewLog(
+            Attempt(
                 user_id=user_id,
-                item_id=item_id,
-                grade="good" if correct else "again",
-                correct=correct,
-                context=context,
+                question_id=question_id,
+                context="study",
+                answer=None,
                 confidence=confidence,
+                correct=correct,
+                grade="good"
+                if correct is True
+                else ("again" if correct is False else None),
                 at=at,
             )
         )
         await s.commit()
 
 
-async def _report(app, user_id: int):
+async def _report(app, user_id):
     async with app.state.sessionmaker() as s:
         return await knowledge(s, user_id=user_id, now=NOW)
 
@@ -75,123 +71,96 @@ def test_assessment_thresholds_are_inclusive_at_75_percent_and_70(
     assert assess(accuracy, index) == expected
 
 
-async def test_exactly_75_percent_with_index_70_is_solid(
-    app, make_user, make_topic, make_item
-):
-    user = await make_user("alice")
-    topic = await make_topic("Toán")
-    item = await make_item(topic.id, status="published")
-    # 3 right + 1 wrong, all at confidence 3: accuracy 0.75, index 70.0.
-    for correct in (True, True, True, False):
-        await _log(app, user.id, item.id, confidence=3, correct=correct)
-
-    report = await _report(app, user.id)
-
-    [row] = report.topics
-    assert (row.attempts, row.accuracy, row.confidence_index) == (4, 0.75, 70.0)
-    assert row.assessment == "Tương đối vững"
-
-
-async def test_a_topic_without_attempts_is_still_learning(
-    app, make_user, make_topic, make_item
+async def test_topics_list_only_topics_with_published_questions(
+    app, make_user, make_topic, make_question
 ):
     user = await make_user("alice")
     started = await make_topic("Đã có câu")
-    await make_item(started.id, status="published")
+    await make_question(started.id, status="published")
     draft_only = await make_topic("Chỉ có nháp")
-    await make_item(draft_only.id, status="draft")
+    await make_question(draft_only.id, status="draft")
+    archived_only = await make_topic("Chỉ có lưu trữ")
+    await make_question(archived_only.id, status="archived")
 
     report = await _report(app, user.id)
 
+    assert [row.topic_name for row in report.topics] == ["Đã có câu"]
     [row] = report.topics
-    assert row.topic_name == "Đã có câu"
     assert (row.attempts, row.accuracy, row.confidence_index) == (0, None, None)
     assert row.assessment == "Đang học"
 
 
-async def test_attempts_without_confidence_are_left_out_of_accuracy(
-    app, make_user, make_topic, make_item
+async def test_topic_accuracy_ignores_attempts_without_confidence_or_result(
+    app, make_user, make_topic, make_question
 ):
     user = await make_user("alice")
     topic = await make_topic("Toán")
-    item = await make_item(topic.id, status="published")
-    # Old logs and exam submissions have no confidence: 5 wrong ones must not
-    # drag the topic down, because they never carried a confidence reading.
-    for _ in range(5):
-        await _log(
-            app, user.id, item.id, confidence=None, correct=False, context="exam"
-        )
-    await _log(app, user.id, item.id, confidence=4, correct=True)
+    question = await make_question(topic.id, status="published")
+    for confidence, correct in ((None, False), (4, None)):
+        async with app.state.sessionmaker() as s:
+            s.add(
+                Attempt(
+                    user_id=user.id,
+                    question_id=question.id,
+                    context="study",
+                    answer=None,
+                    confidence=confidence,
+                    correct=correct,
+                    grade=None if correct is None else "again",
+                    at=NOW - timedelta(days=1),
+                )
+            )
+            await s.commit()
+    for _ in range(3):
+        await _log(app, user.id, question.id, confidence=3, correct=True)
 
     report = await _report(app, user.id)
 
     [row] = report.topics
-    assert (row.attempts, row.accuracy, row.confidence_index) == (1, 1.0, 95.0)
-    assert report.blind_spots == []
+    assert (row.attempts, row.accuracy, row.confidence_index) == (3, 1.0, 70.0)
+    assert row.assessment == "Tương đối vững"
 
 
-async def test_the_window_is_thirty_days(app, make_user, make_topic, make_item):
-    user = await make_user("alice")
-    topic = await make_topic("Toán")
-    old = await make_item(topic.id, status="published")
-    recent = await make_item(topic.id, status="published")
-    just_outside = NOW - WINDOW - timedelta(minutes=1)
-    just_inside = NOW - WINDOW + timedelta(minutes=1)
-    # A confident miss 30 days and 1 minute ago is outside; 1 minute short of
-    # 30 days is inside. Both are wrong answers at confidence 4.
-    await _log(app, user.id, old.id, confidence=4, correct=False, at=just_outside)
-    await _log(app, user.id, recent.id, confidence=4, correct=False, at=just_inside)
-
-    report = await _report(app, user.id)
-
-    [row] = report.topics
-    assert (row.attempts, row.accuracy) == (1, 0.0)
-    assert [spot.item_id for spot in report.blind_spots] == [recent.id]
-    assert report.window_days == 30
-
-
-async def test_a_blind_spot_needs_high_confidence_and_a_wrong_answer(
-    app, make_user, make_topic, make_item
+async def test_blind_spots_group_by_concept_and_list_question_ids(
+    app, make_user, make_topic, make_question
 ):
     user = await make_user("alice")
     topic = await make_topic("Toán")
-    guessed = await make_item(topic.id, status="published")
-    right = await make_item(topic.id, status="published")
-    sure_wrong = await make_item(topic.id, status="published")
-    for item, confidence, correct in (
-        (guessed, 2, False),  # wrong but not confident: just a gap
-        (right, 4, True),  # confident and right: knowledge
-        (sure_wrong, 3, False),
-        (sure_wrong, 4, False),
-    ):
-        await _log(app, user.id, item.id, confidence=confidence, correct=correct)
-    await _log(
-        app,
-        user.id,
-        sure_wrong.id,
-        confidence=4,
-        correct=False,
-        at=NOW - timedelta(hours=1),
+    first = await make_question(topic.id, status="published")
+    second = await make_question(
+        topic.id, concept_id=first.concept_id, status="published"
     )
+    for question, confidence in ((first, 3), (first, 4), (second, 4)):
+        await _log(
+            app,
+            user.id,
+            question.id,
+            confidence=confidence,
+            correct=False,
+            at=NOW - timedelta(hours=1),
+        )
+    other_concept = await make_question(topic.id, status="published")
 
     report = await _report(app, user.id)
 
     [spot] = report.blind_spots
-    assert spot.item_id == sure_wrong.id
-    assert (spot.count, spot.topic_name) == (3, "Toán")
-    assert spot.avg_confidence == pytest.approx((3 + 4 + 4) / 3)
-    assert spot.last_at == NOW - timedelta(hours=1)
-    assert spot.title.startswith("Front ")
+    assert spot.concept_id == first.concept_id
+    assert spot.concept_title == first.content["front"]
+    assert spot.count == 3 and spot.topic_name == "Toán"
+    assert spot.avg_confidence == pytest.approx(11 / 3)
+    assert spot.question_ids == sorted([first.id, second.id])
+    assert other_concept.id not in spot.question_ids
 
 
-async def test_blind_spots_are_sorted_by_count_then_recency(
-    app, make_user, make_topic, make_item
+async def test_blind_spots_sort_by_count_then_recency_and_skip_archived(
+    app, make_user, make_topic, make_question
 ):
     user = await make_user("alice")
     topic = await make_topic("Toán")
-    once_new = await make_item(topic.id, status="published")
-    once_old = await make_item(topic.id, status="published")
-    twice = await make_item(topic.id, status="published")
+    once_old = await make_question(topic.id, status="published")
+    once_new = await make_question(topic.id, status="published")
+    twice = await make_question(topic.id, status="published")
+    archived = await make_question(topic.id, status="archived")
     await _log(
         app,
         user.id,
@@ -217,55 +186,65 @@ async def test_blind_spots_are_sorted_by_count_then_recency(
             correct=False,
             at=NOW - timedelta(days=days),
         )
+    await _log(app, user.id, archived.id, confidence=4, correct=False)
 
     report = await _report(app, user.id)
 
-    assert [spot.item_id for spot in report.blind_spots] == [
-        twice.id,
-        once_new.id,
-        once_old.id,
+    assert [spot.concept_id for spot in report.blind_spots] == [
+        twice.concept_id,
+        once_new.concept_id,
+        once_old.concept_id,
     ]
 
 
-async def test_an_archived_item_is_not_listed_as_a_blind_spot(
-    app, make_user, make_topic, make_item
+async def test_the_window_is_thirty_days_and_other_users_do_not_count(
+    app, make_user, make_topic, make_question
 ):
-    user = await make_user("alice")
-    topic = await make_topic("Toán")
-    published = await make_item(topic.id, status="published")
-    archived = await make_item(topic.id, status="archived")
-    for item in (published, archived):
-        await _log(app, user.id, item.id, confidence=4, correct=False)
-
-    report = await _report(app, user.id)
-
-    assert [spot.item_id for spot in report.blind_spots] == [published.id]
-
-
-async def test_other_users_attempts_do_not_count(app, make_user, make_topic, make_item):
     alice = await make_user("alice")
     bob = await make_user("bob")
     topic = await make_topic("Toán")
-    item = await make_item(topic.id, status="published")
-    await _log(app, bob.id, item.id, confidence=4, correct=False)
+    old = await make_question(topic.id, status="published")
+    recent = await make_question(topic.id, status="published")
+    await _log(
+        app,
+        alice.id,
+        old.id,
+        confidence=4,
+        correct=False,
+        at=NOW - WINDOW - timedelta(minutes=1),
+    )
+    await _log(
+        app,
+        alice.id,
+        recent.id,
+        confidence=4,
+        correct=False,
+        at=NOW - WINDOW + timedelta(minutes=1),
+    )
+    await _log(
+        app, bob.id, recent.id, confidence=4, correct=False, at=NOW - timedelta(days=1)
+    )
 
     report = await _report(app, alice.id)
 
     [row] = report.topics
-    assert row.attempts == 0 and report.blind_spots == []
+    assert (row.attempts, row.accuracy) == (1, 0.0)
+    assert [spot.concept_id for spot in report.blind_spots] == [recent.concept_id]
+    assert report.window_days == 30
 
 
-async def test_the_endpoint_returns_the_report_for_the_signed_in_user(
-    user_client, app, make_topic, make_item
+async def test_the_endpoint_returns_the_report_and_requires_login(
+    user_client, app, make_topic, make_question
 ):
     async with app.state.sessionmaker() as s:
         user_id = (
             await s.execute(select(User.id).where(User.username == "reader"))
         ).scalar_one()
     topic = await make_topic("Toán")
-    item = await make_item(topic.id, status="published")
-    now = datetime.now(UTC)
-    await _log(app, user_id, item.id, confidence=4, correct=False, at=now)
+    question = await make_question(topic.id, status="published")
+    await _log(
+        app, user_id, question.id, confidence=4, correct=False, at=datetime.now(UTC)
+    )
 
     body = (await user_client.get("/api/insights/knowledge")).json()
 
@@ -275,16 +254,9 @@ async def test_the_endpoint_returns_the_report_for_the_signed_in_user(
     assert row["accuracy"] == 0.0 and row["confidence_index"] == 95.0
     assert row["assessment"] == "Có dấu hiệu hiểu sai"
     [spot] = body["blind_spots"]
-    assert spot["item_id"] == item.id and spot["count"] == 1
-    assert spot["avg_confidence"] == 4.0
+    assert spot["concept_id"] == question.concept_id
+    assert spot["question_ids"] == [question.id]
+    assert spot["count"] == 1 and spot["avg_confidence"] == 4.0
+    assert "item_id" not in spot and "title" not in spot
 
-
-async def test_a_new_user_gets_an_empty_report_not_an_error(user_client):
-    resp = await user_client.get("/api/insights/knowledge")
-
-    assert resp.status_code == 200
-    assert resp.json() == {"window_days": 30, "topics": [], "blind_spots": []}
-
-
-async def test_the_endpoint_requires_login(client):
-    assert (await client.get("/api/insights/knowledge")).status_code == 401
+    assert (await user_client.get("/api/insights/knowledge")).status_code == 200

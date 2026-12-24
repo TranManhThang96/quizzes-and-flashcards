@@ -6,8 +6,7 @@ from typing import Literal
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.content import item_title
-from app.models import Item, ReviewLog, Topic
+from app.models import Attempt, Concept, Question, Topic
 
 # Every figure below only looks at the last 30 days, so a topic that has
 # improved is not labelled by old mistakes forever.
@@ -16,7 +15,6 @@ BLIND_SPOT_MIN_CONFIDENCE = 3
 CONFIDENCE_INDEX = {1: 0, 2: 35, 3: 70, 4: 95}
 ACCURACY_SOLID = 0.75
 CONFIDENCE_SOLID = 70
-TITLE_LIMIT = 200
 
 Assessment = Literal[
     "Tương đối vững",
@@ -39,13 +37,14 @@ class TopicInsight:
 
 @dataclass(frozen=True)
 class BlindSpot:
-    item_id: int
+    concept_id: int
+    concept_title: str
     topic_id: int
     topic_name: str
-    title: str
     count: int
     last_at: datetime
     avg_confidence: float
+    question_ids: list[int]
 
 
 @dataclass(frozen=True)
@@ -76,36 +75,39 @@ async def _topic_insights(
         await db.execute(
             select(Topic.id, Topic.name)
             .where(
-                Topic.id.in_(select(Item.topic_id).where(Item.status == "published"))
+                Topic.id.in_(
+                    select(Question.topic_id).where(Question.status == "published")
+                )
             )
             .order_by(Topic.name, Topic.id)
         )
     ).all()
-    # One grouped query; attempts without a confidence reading are not part of
-    # either figure (old logs, exam submissions).
+    # One grouped query; attempts without a confidence reading or a result are
+    # not part of either figure (old logs, pending open answers, exams).
     grouped = await db.execute(
         select(
-            Item.topic_id,
-            ReviewLog.confidence,
-            ReviewLog.correct,
+            Question.topic_id,
+            Attempt.confidence,
+            Attempt.correct,
             func.count(),
         )
-        .select_from(ReviewLog)
-        .join(Item, Item.id == ReviewLog.item_id)
+        .select_from(Attempt)
+        .join(Question, Question.id == Attempt.question_id)
         .where(
-            ReviewLog.user_id == user_id,
-            ReviewLog.at >= since,
-            ReviewLog.confidence.is_not(None),
+            Attempt.user_id == user_id,
+            Attempt.at >= since,
+            Attempt.confidence.is_not(None),
+            Attempt.correct.is_not(None),
         )
-        .group_by(Item.topic_id, ReviewLog.confidence, ReviewLog.correct)
+        .group_by(Question.topic_id, Attempt.confidence, Attempt.correct)
     )
     counts: dict[int, dict[tuple[int, bool], int]] = defaultdict(dict)
     for topic_id, confidence, correct, total in grouped:
-        if confidence is None:  # excluded by the query; narrows the type
+        if confidence is None or correct is None:
             continue
         counts[topic_id][(confidence, correct)] = total
 
-    insights = []
+    insights: list[TopicInsight] = []
     for topic_id, topic_name in topics:
         cells = counts.get(topic_id, {})
         attempts = sum(cells.values())
@@ -133,43 +135,46 @@ async def _blind_spots(
     db: AsyncSession, user_id: int, since: datetime
 ) -> list[BlindSpot]:
     count = func.count()
-    last_at = func.max(ReviewLog.at)
+    last_at = func.max(Attempt.at)
+    question_ids = func.array_agg(func.distinct(Attempt.question_id))
     rows = await db.execute(
         select(
-            Item.id,
-            Item.topic_id,
+            Concept.id,
+            Concept.title,
+            Concept.topic_id,
             Topic.name,
-            Item.kind,
-            Item.content,
             count,
             last_at,
-            func.avg(ReviewLog.confidence),
+            func.avg(Attempt.confidence),
+            question_ids,
         )
-        .select_from(ReviewLog)
-        .join(Item, Item.id == ReviewLog.item_id)
-        .join(Topic, Topic.id == Item.topic_id)
+        .select_from(Attempt)
+        .join(Question, Question.id == Attempt.question_id)
+        .join(Concept, Concept.id == Question.concept_id)
+        .join(Topic, Topic.id == Concept.topic_id)
         .where(
-            ReviewLog.user_id == user_id,
-            ReviewLog.at >= since,
-            ReviewLog.confidence >= BLIND_SPOT_MIN_CONFIDENCE,
-            ReviewLog.correct.is_(False),
-            # An archived item can no longer be reviewed, so it is not actionable.
-            Item.status == "published",
+            Attempt.user_id == user_id,
+            Attempt.at >= since,
+            Attempt.confidence >= BLIND_SPOT_MIN_CONFIDENCE,
+            Attempt.correct.is_(False),
+            # An archived question can no longer be reviewed, so it is not actionable.
+            Question.status == "published",
         )
-        .group_by(Item.id, Topic.id)
-        .order_by(count.desc(), last_at.desc(), Item.id)
+        .group_by(Concept.id, Concept.title, Concept.topic_id, Topic.name)
+        .order_by(count.desc(), last_at.desc(), Concept.id)
     )
     return [
         BlindSpot(
-            item_id=item_id,
+            concept_id=concept_id,
+            concept_title=concept_title,
             topic_id=topic_id,
             topic_name=topic_name,
-            title=item_title(kind, content)[:TITLE_LIMIT],
             count=total,
             last_at=last,
             avg_confidence=float(average),
+            question_ids=sorted(ids),
         )
-        for item_id, topic_id, topic_name, kind, content, total, last, average in rows
+        for concept_id, concept_title, topic_id, topic_name, total, last, average, ids in rows
     ]
 
 

@@ -576,6 +576,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Knowledge */
+        get: operations["get_knowledge_api_insights_knowledge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/wrong": {
         parameters: {
             query?: never;
@@ -807,6 +824,28 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** BlindSpotOut */
+        BlindSpotOut: {
+            /** Avg Confidence */
+            avg_confidence: number;
+            /** Concept Id */
+            concept_id: number;
+            /** Concept Title */
+            concept_title: string;
+            /** Count */
+            count: number;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /** Question Ids */
+            question_ids: number[];
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
+        };
         /** Body_add_pdf_source_api_admin_sources_pdf_post */
         Body_add_pdf_source_api_admin_sources_pdf_post: {
             /** File */
@@ -1018,6 +1057,15 @@ export interface components {
             status: string;
             /** Topic Id */
             topic_id: number;
+        };
+        /** KnowledgeOut */
+        KnowledgeOut: {
+            /** Blind Spots */
+            blind_spots: components["schemas"]["BlindSpotOut"][];
+            /** Topics */
+            topics: components["schemas"]["TopicInsightOut"][];
+            /** Window Days */
+            window_days: number;
         };
         /** LineOut */
         LineOut: {
@@ -1301,6 +1349,24 @@ export interface components {
         TopicIn: {
             /** Name */
             name: string;
+        };
+        /** TopicInsightOut */
+        TopicInsightOut: {
+            /** Accuracy */
+            accuracy: number | null;
+            /**
+             * Assessment
+             * @enum {string}
+             */
+            assessment: "Tương đối vững" | "Thiếu tự tin" | "Có dấu hiệu hiểu sai" | "Cần củng cố" | "Đang học";
+            /** Attempts */
+            attempts: number;
+            /** Confidence Index */
+            confidence_index: number | null;
+            /** Topic Id */
+            topic_id: number;
+            /** Topic Name */
+            topic_name: string;
         };
         /** TopicOut */
         TopicOut: {
@@ -2870,6 +2936,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    get_knowledge_api_insights_knowledge_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeOut"];
                 };
             };
         };
