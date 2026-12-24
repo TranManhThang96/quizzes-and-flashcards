@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import require_admin
 from app.db import get_db
-from app.models import Item, Topic
+from app.models import Concept, Question, Topic
 from app.text import normalize_ws, slugify
 
 router = APIRouter(
@@ -55,8 +55,8 @@ async def list_topics(db: AsyncSession = Depends(get_db)) -> list[TopicOut]:
     # test asserts; ordering by name is not stable for case-only variants.
     topics = list((await db.execute(select(Topic).order_by(Topic.id))).scalars())
     rows = await db.execute(
-        select(Item.topic_id, Item.status, func.count()).group_by(
-            Item.topic_id, Item.status
+        select(Question.topic_id, Question.status, func.count()).group_by(
+            Question.topic_id, Question.status
         )
     )
     counts: dict[int, dict[str, int]] = {}
@@ -111,11 +111,13 @@ async def delete_topic(topic_id: int, db: AsyncSession = Depends(get_db)) -> Res
         raise HTTPException(status_code=404, detail="Topic not found")
     count = (
         await db.execute(
-            select(func.count()).select_from(Item).where(Item.topic_id == topic_id)
+            select(func.count())
+            .select_from(Concept)
+            .where(Concept.topic_id == topic_id)
         )
     ).scalar_one()
     if count:
-        raise HTTPException(status_code=409, detail="Topic still has items")
+        raise HTTPException(status_code=409, detail="Topic still has concepts")
     await db.delete(topic)
     await db.commit()
     return Response(status_code=204)
