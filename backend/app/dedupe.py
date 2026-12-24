@@ -7,19 +7,19 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
-from app.content import item_title
-from app.models import Item, Topic
+from app.content import question_title
+from app.models import Question, Topic
 
 Source = Literal["exact", "embedding", "trigram"]
 
 
 @dataclass(frozen=True)
 class Match:
-    item_id: int
+    question_id: int
     topic_id: int
     topic_name: str
     level: str
-    kind: str
+    format: str
     title: str
     status: str
     similarity: float
@@ -34,12 +34,12 @@ class Match:
 def _exact_match(row: Any, *, topic_id: int) -> Match:
     same_topic = row.topic_id == topic_id
     return Match(
-        item_id=row.id,
+        question_id=row.id,
         topic_id=row.topic_id,
         topic_name=row.topic_name,
         level=row.level,
-        kind=row.kind,
-        title=item_title(row.kind, row.content),
+        format=row.format,
+        title=question_title(row.format, row.content),
         status=row.status,
         similarity=1.0,
         source="exact",
@@ -57,12 +57,12 @@ def _row_to_match(
     if source == "embedding" and same_topic and similarity >= settings.dup_block:
         blocking = True
     return Match(
-        item_id=row.id,
+        question_id=row.id,
         topic_id=row.topic_id,
         topic_name=row.topic_name,
         level=row.level,
-        kind=row.kind,
-        title=item_title(row.kind, row.content),
+        format=row.format,
+        title=question_title(row.format, row.content),
         status=row.status,
         similarity=round(similarity, 4),
         source=source,
@@ -74,44 +74,48 @@ def _row_to_match(
 async def find_matches(
     db: AsyncSession,
     *,
-    kind: str,
+    format: str,
     topic_id: int,
     key: str,
     content_hash_value: str,
     embedding: list[float] | None,
-    exclude_item_id: int | None = None,
+    exclude_question_id: int | None = None,
     settings: Settings,
 ) -> list[Match]:
-    """Top 3 item gần nhất cùng `kind`; exact hash luôn được xét trước."""
+    """Top 3 câu gần nhất cùng `format`; exact hash luôn được xét trước."""
     columns = (
-        Item.id,
-        Item.topic_id,
+        Question.id,
+        Question.topic_id,
         Topic.name.label("topic_name"),
-        Item.level,
-        Item.kind,
-        Item.content,
-        Item.status,
+        Question.level,
+        Question.format,
+        Question.content,
+        Question.status,
     )
     base = (
-        select(*columns).join(Topic, Topic.id == Item.topic_id).where(Item.kind == kind)
+        select(*columns)
+        .join(Topic, Topic.id == Question.topic_id)
+        .where(Question.format == format)
     )
-    if exclude_item_id is not None:
-        base = base.where(Item.id != exclude_item_id)
+    if exclude_question_id is not None:
+        base = base.where(Question.id != exclude_question_id)
 
     matches: dict[int, Match] = {}
 
     exact = await db.execute(
-        base.where(Item.content_hash == content_hash_value).limit(3)
+        base.where(Question.content_hash == content_hash_value).limit(3)
     )
     for row in exact:
         matches[row.id] = _exact_match(row, topic_id=topic_id)
 
     if embedding is not None:
-        similarity = (1 - Item.embedding.cosine_distance(embedding)).label("similarity")
+        similarity = (1 - Question.embedding.cosine_distance(embedding)).label(
+            "similarity"
+        )
         rows = await db.execute(
             base.add_columns(similarity)
-            .where(Item.embedding.is_not(None))
-            .order_by(Item.embedding.cosine_distance(embedding))
+            .where(Question.embedding.is_not(None))
+            .order_by(Question.embedding.cosine_distance(embedding))
             .limit(3)
         )
         for row in rows:
@@ -125,10 +129,12 @@ async def find_matches(
             )
     elif not matches:
         rows = await db.execute(
-            base.add_columns(func.similarity(Item.content_key, key).label("similarity"))
-            .where(Item.content_key.op("%")(key))
-            .where(func.similarity(Item.content_key, key) >= settings.dup_trgm)
-            .order_by(func.similarity(Item.content_key, key).desc())
+            base.add_columns(
+                func.similarity(Question.content_key, key).label("similarity")
+            )
+            .where(Question.content_key.op("%")(key))
+            .where(func.similarity(Question.content_key, key) >= settings.dup_trgm)
+            .order_by(func.similarity(Question.content_key, key).desc())
             .limit(3)
         )
         for row in rows:
