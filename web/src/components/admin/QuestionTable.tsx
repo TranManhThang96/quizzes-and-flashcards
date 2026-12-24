@@ -60,7 +60,7 @@ export function QuestionTable({
   }, [status, topicId, conceptId, format, mastery, level, page, pageSize]);
 
   const topics = useQuery({ queryKey: qk.admin.topics, queryFn: adminApi.topics });
-  const conceptQuery = { topic_id: topicId ? Number(topicId) : undefined };
+  const conceptQuery = { topic_id: topicId ? Number(topicId) : undefined, limit: 200 };
   const concepts = useQuery({
     queryKey: qk.admin.concepts(conceptQuery),
     queryFn: () => adminApi.concepts(conceptQuery),

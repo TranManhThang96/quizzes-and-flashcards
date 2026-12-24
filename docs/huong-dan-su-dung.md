@@ -73,7 +73,8 @@ Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Kiến thức**. T
   bấm **Tiếp tục**. Đúng tính là "Được", sai tính là "Lại"; người học không tự chọn mức.
 - **Tự luận / Tình huống**: nhập câu trả lời vào ô **Câu trả lời của bạn** rồi bấm **Gửi câu
   trả lời**. Xem **Đáp án tham chiếu**, **Ý chính** và (với tình huống) **Đánh đổi**, rồi tự
-  chấm một trong bốn mức. Câu tự luận chỉ có lịch FSRS sau khi bạn xác nhận mức; chưa xác nhận
+  chấm một trong bốn mức. Chưa chấm thì không thể **Bỏ qua**/**Kết thúc** và trình duyệt sẽ
+  cảnh báo nếu rời trang. Câu tự luận chỉ có lịch FSRS sau khi bạn xác nhận mức; chưa xác nhận
   thì câu không vào lịch. (AI gợi ý mức sẽ có ở bước 5; hiện tại bạn tự chấm.)
 - **Bỏ qua** (`→`) chuyển câu mà không chấm; **Kết thúc** dừng sớm. Cả hai đều dẫn tới tóm tắt
   phiên: độ chính xác, số câu theo từng mức, thời gian, số câu bỏ qua.
@@ -114,7 +115,7 @@ Chủ đề  →  Nguồn  →  Job sinh  →  Duyệt nháp  →  Câu hỏi / 
    chặn với thông báo còn khái niệm).
 2. **Nguồn & sinh** (`/admin/sources`) — dán văn bản, nhập URL hoặc tải PDF (tối đa 20 MB,
    cần text layer, không OCR). Tạo nguồn xong thì tạo **job**: chọn nguồn, chủ đề, loại nội
-   dung, số câu theo từng level (tối đa 50 item/job). Job chạy ngay trong `api`; giao diện
+   dung, số câu theo từng level (tối đa 50 câu/job). Job chạy ngay trong `api`; giao diện
    poll trạng thái. Xong job thì modal duyệt tự mở, kèm cảnh báo câu trùng.
 3. **Duyệt kết quả** — trong modal, sửa câu hỏi, lựa chọn, đáp án, giải thích; xoá câu không
    dùng; chọn những câu muốn giữ rồi **Lưu**. Kết quả mặc định là `draft`; tick "Xuất bản

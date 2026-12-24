@@ -28,6 +28,7 @@ export function StudySession({ cards, source, doneText }: Props) {
 
   const card = cards[index];
   const done = finished || !card;
+  const needsSelfGrade = result?.needs_self_grade === true;
 
   const advance = (grade?: Grade | null) => {
     if (grade) setGrades((list) => [...list, grade]);
@@ -67,7 +68,7 @@ export function StudySession({ cards, source, doneText }: Props) {
   });
 
   const skip = () => {
-    if (busy || done) return;
+    if (busy || done || needsSelfGrade) return;
     setSkipped((count) => count + 1);
     advance();
   };
@@ -77,6 +78,8 @@ export function StudySession({ cards, source, doneText }: Props) {
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
       if (event.key === "ArrowRight") {
         event.preventDefault();
         skip();
@@ -85,6 +88,16 @@ export function StudySession({ cards, source, doneText }: Props) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
+
+  useEffect(() => {
+    if (!needsSelfGrade) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [needsSelfGrade]);
 
   if (done || !card) {
     return (
@@ -160,10 +173,10 @@ export function StudySession({ cards, source, doneText }: Props) {
 
       <ErrorNote error={reveal.error ?? attempt.error ?? confirm.error} />
       <div className="flex items-center justify-between gap-2">
-        <Button variant="ghost" onClick={skip} disabled={busy} aria-label="Bỏ qua thẻ này">
+        <Button variant="ghost" onClick={skip} disabled={busy || needsSelfGrade} aria-label="Bỏ qua thẻ này">
           Bỏ qua
         </Button>
-        <Button variant="ghost" onClick={() => setFinished(true)} disabled={busy}>
+        <Button variant="ghost" onClick={() => setFinished(true)} disabled={busy || needsSelfGrade}>
           Kết thúc
         </Button>
       </div>

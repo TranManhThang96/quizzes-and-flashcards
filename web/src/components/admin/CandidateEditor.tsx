@@ -1,3 +1,4 @@
+import { useCallback, useRef } from "react";
 import { adminApi } from "../../api/endpoints";
 import type { AdminQuestion, Candidate } from "../../api/types";
 import type { CandidateDraft } from "../../lib/candidates";
@@ -44,7 +45,11 @@ export function CandidateEditor({
   onDraft?: (draft: CandidateDraft) => void;
   onOpenQuestion?: (questionId: number) => void;
 }) {
-  let saved: Candidate | null = null;
+  const saved = useRef<Candidate | null>(null);
+  const onDraftStable = useCallback(
+    (level: Level, content: Record<string, unknown>) => onDraft?.({ level, content }),
+    [onDraft],
+  );
   return (
     <QuestionEditor
       key={candidate.id}
@@ -56,17 +61,18 @@ export function CandidateEditor({
       onOpenQuestion={onOpenQuestion}
       initialLevel={draft?.level as Level | undefined}
       initialContent={draft?.content}
-      onDraft={onDraft ? (level, content) => onDraft({ level, content }) : undefined}
+      onDraft={onDraft ? onDraftStable : undefined}
       saveOverride={async ({ level, content }) => {
+        saved.current = null;
         const stored = candidate.kind === "question"
           ? { ...content, type: legacyFormat(candidate.kind, content) }
           : content;
         const next = await adminApi.patchCandidate(jobId, candidate.id, { level, content: stored });
-        saved = next;
+        saved.current = next;
         return asQuestion(next, topicId);
       }}
       onSaved={() => {
-        if (saved) onSaved(saved);
+        if (saved.current) onSaved(saved.current);
       }}
     />
   );

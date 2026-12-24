@@ -50,6 +50,7 @@ export function ReviewModal({
 
   const candidates = query.data ?? [];
   const active = candidates.find((candidate) => candidate.id === activeId) ?? candidates[0] ?? null;
+  const activeIdForDraft = active?.id ?? null;
 
   useEffect(() => {
     // Seed the selection once per open. Candidate edits replace query data and
@@ -69,11 +70,19 @@ export function ReviewModal({
 
   const rememberDraft = useCallback((id: number, draft: CandidateDraft) => {
     setDrafts((current) => {
+      const existing = current.get(id);
+      if (existing && existing.level === draft.level && existing.content === draft.content) {
+        return current;
+      }
       const next = new Map(current);
       next.set(id, draft);
       return next;
     });
   }, []);
+
+  const handleDraft = useCallback((draft: CandidateDraft) => {
+    if (activeIdForDraft !== null) rememberDraft(activeIdForDraft, draft);
+  }, [activeIdForDraft, rememberDraft]);
 
   const commit = useMutation({
     mutationFn: (forcedIds: ReadonlySet<number>) =>
@@ -206,7 +215,7 @@ export function ReviewModal({
               topicId={job.topic_id}
               candidate={active}
               draft={drafts.get(active.id)}
-              onDraft={(draft) => rememberDraft(active.id, draft)}
+              onDraft={handleDraft}
               onOpenQuestion={setViewQuestionId}
               onDiscard={() => void discard()}
               onSaved={(next) => {

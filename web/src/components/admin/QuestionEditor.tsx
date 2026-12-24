@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { adminApi, qk } from "../../api/endpoints";
 import { ApiError, messageFor } from "../../api/errors";
 import type { AdminQuestion, DuplicateMatch, DuplicateResult } from "../../api/types";
@@ -90,8 +90,8 @@ export function QuestionEditor({
 
   const topicId = createTopicId ?? question.topic_id;
   const concepts = useQuery({
-    queryKey: qk.admin.concepts({ topic_id: topicId }),
-    queryFn: () => adminApi.concepts({ topic_id: topicId }),
+    queryKey: qk.admin.concepts({ topic_id: topicId, limit: 200 }),
+    queryFn: () => adminApi.concepts({ topic_id: topicId, limit: 200 }),
     enabled: !candidateMode,
   });
 
@@ -111,19 +111,10 @@ export function QuestionEditor({
           force,
         });
       }
-      let targetConceptId = conceptId;
-      if (!candidateMode && targetConceptId === null) {
-        const created = await adminApi.createConcept({
-          topic_id: topicId,
-          title: conceptTitle.trim(),
-          summary: conceptSummary.trim(),
-        });
-        targetConceptId = created.id;
-      }
       if (creating) {
         return adminApi.createQuestion({
           topic_id: topicId,
-          ...(targetConceptId !== null ? { concept_id: targetConceptId } : {}),
+          ...(conceptDraft ? { concept: conceptDraft } : { concept_id: conceptId }),
           format,
           mastery_level: mastery,
           level,
@@ -131,10 +122,33 @@ export function QuestionEditor({
           force,
         });
       }
+      if (!candidateMode && conceptId === null) {
+        const created = await adminApi.createConcept({
+          topic_id: topicId,
+          title: conceptTitle.trim(),
+          summary: conceptSummary.trim(),
+        });
+        try {
+          return await adminApi.patchQuestion(question.id, {
+            level,
+            mastery_level: mastery,
+            concept_id: created.id,
+            content,
+            force,
+          });
+        } catch (error) {
+          try {
+            await adminApi.deleteConcept(created.id);
+          } catch {
+            // Keep the patch error visible even if cleanup of the empty concept fails.
+          }
+          throw error;
+        }
+      }
       return adminApi.patchQuestion(question.id, {
         level,
         mastery_level: mastery,
-        ...(targetConceptId !== null ? { concept_id: targetConceptId } : {}),
+        ...(conceptId !== null ? { concept_id: conceptId } : {}),
         content,
         force,
       });
@@ -160,9 +174,12 @@ export function QuestionEditor({
     setMatches([]);
   }, [content, level, mastery, conceptId]);
 
+  const onDraftRef = useRef(onDraft);
+  onDraftRef.current = onDraft;
+
   useEffect(() => {
-    onDraft?.(level, content);
-  }, [level, content, onDraft]);
+    onDraftRef.current?.(level, content);
+  }, [level, content]);
 
   const changeFormat = (next: Format) => {
     setFormat(next);
@@ -237,6 +254,11 @@ export function QuestionEditor({
     save.mutate(false);
   };
 
+  const chooseFormat = candidateMode
+    ? format === "mcq" || format === "true_false"
+    : creating;
+  const formatOptions = candidateMode ? (["mcq", "true_false"] as Format[]) : FORMATS;
+
   return (
     <div className="grid gap-3">
       <div className="flex items-center justify-between gap-2">
@@ -252,12 +274,12 @@ export function QuestionEditor({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-[13px]">
           <span className="font-medium">Định dạng</span>
-          {creating || candidateMode ? (
+          {chooseFormat ? (
             <Select
               value={format}
               onChange={(event) => changeFormat(event.target.value as Format)}
             >
-              {(candidateMode ? (["mcq", "true_false"] as Format[]) : FORMATS).map((entry) => (
+              {formatOptions.map((entry) => (
                 <option key={entry} value={entry}>{formatLabel(entry)}</option>
               ))}
             </Select>

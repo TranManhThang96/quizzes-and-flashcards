@@ -38,13 +38,14 @@ export default function Concepts() {
   const topics = useQuery({ queryKey: qk.admin.topics, queryFn: adminApi.topics });
   const query = { topic_id: topicId ? Number(topicId) : undefined, q: search.trim() || undefined, limit: 200 };
   const concepts = useQuery({ queryKey: qk.admin.concepts(query), queryFn: () => adminApi.concepts(query) });
+  const warningTopicId = editing ? editing.topic_id : topicId ? Number(topicId) : null;
   const allInTopic = useQuery({
-    queryKey: qk.admin.concepts({ topic_id: query.topic_id }),
-    queryFn: () => adminApi.concepts({ topic_id: query.topic_id }),
-    enabled: query.topic_id !== undefined,
+    queryKey: qk.admin.concepts({ topic_id: warningTopicId ?? undefined, limit: 200 }),
+    queryFn: () => adminApi.concepts({ topic_id: warningTopicId ?? undefined, limit: 200 }),
+    enabled: warningTopicId !== null,
   });
   const rows = concepts.data ?? [];
-  const sameTopicRows = (allInTopic.data ?? rows).filter((row) => !topicId || row.topic_id === Number(topicId));
+  const sameTopicRows = warningTopicId === null ? [] : (allInTopic.data ?? []);
   const selectedRows = rows.filter((row) => selected.has(row.id));
   const selectedTopics = new Set(selectedRows.map((row) => row.topic_id));
   const canMerge = selectedRows.length >= 2 && selectedTopics.size === 1;

@@ -48,7 +48,7 @@ export default function Questions() {
               {topics.data?.map((topic) => <option key={topic.id} value={topic.id}>{topic.name}</option>)}
             </Select>
           </label>
-          {seed ? (
+          {creating && seed ? (
             <QuestionEditor
               key={topicId}
               question={seed}

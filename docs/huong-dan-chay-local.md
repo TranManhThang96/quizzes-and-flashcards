@@ -223,8 +223,8 @@ Không có target bật/tắt database: đó là việc của stack dùng chung 
 ## Tài khoản và dữ liệu
 
 - Admin tạo bằng `make admin`; tài khoản người dùng tạo tại `/admin/users`.
-- Chủ đề, item, đề tạo tại khu `/admin` (chủ đề → item → duyệt/xuất bản → đề).
-- Người dùng mới chỉ thấy thẻ trong hàng đợi hôm nay theo `daily_new_limit` (mặc định 10).
+- Chủ đề, câu hỏi, khái niệm, đề tạo tại khu `/admin` (chủ đề → nguồn & sinh → duyệt nháp → câu hỏi/khái niệm → đề).
+- Người dùng mới chỉ thấy thẻ trong hàng đợi hôm nay theo `daily_new_concepts` (mặc định 5); `daily_minutes` (mặc định 15) và `busy_minutes` (mặc định 5) do admin đặt ở `/admin/users` (hiện mới được lưu, chưa giới hạn hàng đợi).
 - `make reset-db` xoá toàn bộ bảng trong database `quizz` (giữ user/database, giữ `quizz_test`); chỉ dùng khi muốn làm lại từ đầu.
 - Dữ liệu nằm trong `infra/data/postgres`, dùng chung với các app khác. Sao lưu database của repo này bằng `deploy/backup/backup.sh` (xem `docs/architecture/deploy.md`), không copy thư mục khi Postgres đang chạy.
 

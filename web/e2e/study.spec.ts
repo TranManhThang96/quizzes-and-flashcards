@@ -68,9 +68,16 @@ test("open question: answer, see reference answer, self-grade", async ({ page, s
   await expect(textarea).toBeDisabled();
   await sure(page);
   await textarea.fill("Lãi tính trên cả gốc lẫn lãi.");
+  await textarea.press("ArrowRight");
+  await expect(textarea).toHaveValue("Lãi tính trên cả gốc lẫn lãi.");
+  await expect(page.getByText("1/1", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Gửi câu trả lời" }).click();
   await expect(page.getByRole("region", { name: "Đáp án tham chiếu" })).toContainText("Đáp án tham chiếu");
   await expect(page.getByRole("region", { name: "Đáp án tham chiếu" })).toContainText("Ý một");
+  await expect(page.getByRole("button", { name: "Bỏ qua thẻ này" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Kết thúc" })).toBeDisabled();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("region", { name: "Đáp án tham chiếu" })).toBeVisible();
   await page.getByRole("button", { name: /^Được/ }).click();
   await expect(page.getByText("Xong lượt ôn")).toBeVisible();
   const stats = await (await page.request.get("/api/stats")).json();
