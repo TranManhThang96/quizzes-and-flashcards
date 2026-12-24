@@ -15,12 +15,13 @@ web/
     api/                # schema.d.ts (sinh ra), errors, client, types, endpoints, status
     lib/                # logic thuần, có Vitest (dashboard, stats, studySummary, theme, install)
     auth/               # useMe, RequireAuth, RequireAdmin
-    components/         # ui.tsx (barrel), layout, StudyCard, ExamRunner, ExamBuilder
+    components/         # ui.tsx (barrel), layout, StudyCard, StudySession, ExamRunner, ExamBuilder
+    components/study/   # FlipCard, ChoiceCard, OpenAnswerCard (study card by format), content
     components/ui/      # button, field, icon, badge, progress, charts, Modal, Drawer,
                         # Confirm (+useConfirm), Toast (+useToast), ThemeToggle
-    components/admin/   # shell parts, DataTable, Toolbar, Pagination, ItemEditor/Drawer,
-                        # DuplicatePanel, SourceDrawer, JobForm, ReviewModal, CandidateEditor,
-                        # CommandPalette, ExamPreview
+    components/admin/   # shell parts, DataTable, Toolbar, Pagination, QuestionEditor/Fields,
+                        # QuestionDrawer/Table, DuplicatePanel, SourceDrawer, JobForm,
+                        # ReviewModal, CandidateEditor, CommandPalette, ExamPreview
     components/app/     # AppHeader, TabBar, ProgressRing, StreakStrip, TopicProgress,
                         # SessionSummary, ScoreRing, Heatmap, TopicMastery, VocabSheet, InstallBanner
     hooks/              # useTheme, useInstallPrompt, useOnline, useSpeech, useLogout
@@ -98,7 +99,7 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 |---|---|
 | `/login` | Đăng nhập |
 | `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/insights` | Khu người dùng, thanh điều hướng dưới 5 mục có icon (Hôm nay, Ôn, Đề, Từ vựng, Kiến thức). `/review-wrong` vào từ segmented "Câu sai" ở màn Ôn hoặc card ở Hôm nay. `/stats` đã bị thay bằng `/insights` |
-| `/admin`, `/admin/sources`, `/admin/drafts`, `/admin/items`, `/admin/topics`, `/admin/exams`, `/admin/users` | Khu quản trị: sidebar 240px + topbar 56px; dưới 1024px sidebar thành drawer, bảng cuộn ngang |
+| `/admin`, `/admin/sources`, `/admin/drafts`, `/admin/questions`, `/admin/concepts`, `/admin/topics`, `/admin/exams`, `/admin/users` | Khu quản trị: sidebar 240px + topbar 56px; dưới 1024px sidebar thành drawer, bảng cuộn ngang |
 
 `RequireAuth` gác toàn bộ trừ `/login`; `RequireAdmin` chỉ ẩn giao diện, server mới chặn `/api/admin/*`.
 
@@ -107,22 +108,32 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 - Shell `UserLayout`: khung `max-w-[520px]`, header dính trên (ẩn ở `/study`), tab bar dưới cố định. Mỗi tab là một route lazy.
 - `AppHeader`: lời chào theo giờ, chip chuỗi ngày (`/api/stats`), `ThemeToggle`, menu tài khoản (link Quản trị, Đăng xuất).
 - Hôm nay: `progressOf({due, fresh, done})` + `weekDays(today, reviews)` trong `lib/dashboard.ts`; ring, dải 7 ngày, 3 KPI, tiến độ chủ đề, card câu sai và đề gần nhất.
-- Ôn: `StudySession` giữ một `POST /api/review/answer` mỗi thẻ (kèm `confidence`), khoá nút khi đang gửi. Mỗi thẻ hiện `ConfidencePicker` (4 mức; phím `A`/`S`/`D`/`F` = 1–4, vì `1–4` dùng để chấm) và thẻ lật / lựa chọn đáp án bị khoá tới khi chọn xong; chọn rồi mới có `Space`, `1–4` chấm, `→` bỏ qua, swipe trái/phải trên thẻ đã lật. `lib/confidence.ts` giữ bảng mức và phím; `summarizeSession` trong `lib/studySummary.ts` cho tóm tắt cuối phiên.
+- Ôn: `StudySession` sở hữu confidence/result/mutations; chọn `ConfidencePicker` trước khi làm bất
+  cứ thao tác nào (4 mức; phím `A`/`S`/`D`/`F` = 1–4, vì `1–4` dùng để chấm). `StudyCard` rẽ
+  theo `format` trong `components/study/`: `FlipCard` (flashcard/vocab) gọi
+  `POST /api/study/questions/{id}/reveal` để lấy mặt sau/nghĩa/IPA/ví dụ rồi chấm 4 mức;
+  `ChoiceCard` (mcq/true_false) gửi `POST /api/study/attempts` để server chấm ngay và trả
+  giải thích; `OpenAnswerCard` (short_answer/scenario) gửi câu trả lời vào
+  `POST /api/study/attempts`, hiện đáp án tham chiếu/ý chính/đánh đổi rồi gọi
+  `POST /api/study/attempts/{id}/grade` khi người học tự chấm. Queue không chứa đáp án. `Grade`,
+  `Confidence`, `ReviewSource` suy từ `AttemptIn`; `lib/confidence.ts` giữ bảng mức và phím;
+  `summarizeSession` trong `lib/studySummary.ts` cho tóm tắt cuối phiên.
 - Đề: danh sách có `best_score`/`attempt_count`; runner có drawer danh sách câu và confirm nộp; kết quả có ring điểm, chip đúng/sai/bỏ trống và filter "Sai". `?attempt=<id>` mở lại bài đã nộp.
 - Từ vựng: `/api/vocab` + debounce 300ms, chip topic/level, tải thêm theo `offset`, bottom sheet chi tiết (ví dụ, phát âm).
 - Kiến thức (`/insights`): `GET /api/insights/knowledge` cho bảng chủ đề (chính xác, độ tự tin, nhận định, 30 ngày) và danh sách Điểm mù; bên dưới giữ phần hoạt động cũ (`/api/stats/series` 7/30 ngày, `fillDays`/`heatmapWeeks`/`accuracyLine` trong `lib/stats.ts`, `BarChart`, `Heatmap`). `lib/insights.ts` làm tròn xuống khi hiển thị để 74,99% không hiện thành 75%.
 
-Endpoint app đọc thêm từ Plan B/C: `GET /api/vocab`, `GET /api/attempts`, `GET /api/attempts/{id}`, `GET /api/stats/series`; `GET /api/exams` trả thêm `best_score`, `attempt_count`, `last_attempt_id`. `web/scripts/check-contract.mjs` giữ danh sách này.
+Endpoint app đọc thêm từ Plan B/C: `GET /api/vocab`, `GET /api/attempts`, `GET /api/attempts/{id}`, `GET /api/stats/series`; `GET /api/exams` trả thêm `best_score`, `attempt_count`, `last_attempt_id`. Study ghi qua `POST /api/study/attempts`, `/grade` và reveal. Admin câu hỏi/khái niệm dùng `/api/admin/questions` và `/api/admin/concepts`. `web/scripts/check-contract.mjs` giữ danh sách này.
 
 ## Khu quản trị
 
 - Shell `.admin`: grid `[240px 1fr]`, sidebar nhóm Nội dung/Đề/Hệ thống, topbar sticky có breadcrumb, badge số nháp, avatar và `ThemeToggle`. Mọi modal/drawer dùng `<dialog>` + `showModal()` để có focus trap; Escape đóng. Baseline trình duyệt: Chromium/Safari 16+ (PWA mục tiêu).
 - `CommandPalette`: `⌘K`/`Ctrl+K`, lọc bỏ dấu qua `filterCommands` trong `lib/command.ts`, mũi tên/Enter; lệnh "Tạo nguồn mới" phát sự kiện `admin:new-source`.
-- `DataTable` dùng chung: cột khai báo, sticky header, sort client, chọn hàng theo id (giữ qua sort), skeleton, empty state. `Toolbar`/`Pagination` đi kèm; API item không trả tổng nên phân trang chỉ có Trang trước/sau, không bịa tổng.
-- Items/Drafts: lọc server theo status/topic/kind/level, tìm client trong trang, bulk publish/archive tuần tự kèm toast tổng kết. Hàng mở `ItemDrawer` (query `GET /api/admin/items/{id}`).
-- `ItemEditor`: form theo `kind` (flashcard/vocab/question), đổi thứ tự/xoá lựa chọn; xoá đáp án đang chọn thì `removeOption` tự chọn lựa chọn còn lại hoặc xoá đáp án khi chỉ còn một lựa chọn. Validate client trong `lib/itemForm.ts`, server vẫn là nơi quyết định. Tab JSON nâng cao giữ state khi quay lại. Trước khi lưu gọi `check-duplicate`; cảnh báo thì confirm, chặn thì không gửi.
-- Nguồn & sinh: `SourceDrawer` (text/URL/PDF) + `JobForm` + bảng job poll 2s. Job `succeeded` chưa duyệt tự mở `ReviewModal` một lần (ref giữ id đã mở). Modal hai cột: chọn candidate, `CandidateEditor` tái dùng `ItemEditor` nhưng PATCH candidate; bỏ câu gọi DELETE; commit gửi `include`/`force`, 422 tương tự thì bật force và yêu cầu bấm Lưu lần nữa.
-- Chủ đề: bảng có `counts` theo trạng thái (API), sửa tên inline, xoá qua `useConfirm`. Tài khoản: tạo trong drawer; sửa vai trò/limit/mật khẩu/khoá trong drawer, khoá và xoá đều confirm. Không tự hạ quyền chính mình (API trả 409).
+- `DataTable` dùng chung: cột khai báo, sticky header, sort client, chọn hàng theo id (giữ qua sort), skeleton, empty state. `Toolbar`/`Pagination` đi kèm; API câu hỏi không trả tổng nên phân trang chỉ có Trang trước/sau, không bịa tổng.
+- Câu hỏi/Drafts: lọc server theo status/topic/concept/format/mastery/level, tìm client trong trang, bulk publish/archive tuần tự kèm toast tổng kết. Hàng mở `QuestionDrawer` (query `GET /api/admin/questions/{id}`).
+- `QuestionFields`/`QuestionEditor`: form riêng cho 6 format (flashcard, vocab, mcq, true_false, short_answer, scenario): đổi thứ tự/xoá lựa chọn; `removeOption` giữ đáp án hợp lệ; ý chính/đánh đổi thêm/xoá; chọn khái niệm có sẵn hoặc tạo mới (`title`/`summary`), `mastery_level` 1–4. Validate client trong `lib/questionForm.ts`, server vẫn quyết định. Tab JSON nâng cao giữ state khi quay lại. Trước khi lưu gọi `check-duplicate` theo format; cảnh báo thì confirm, chặn thì không gửi. `initialMastery`, `candidateMode`, `createTopicId` dùng lại cho drawer tạo mới và modal duyệt candidate.
+- Khái niệm (`/admin/concepts`): bảng có số câu theo khái niệm, lọc chủ đề/tìm tên, tạo/sửa/xoá (409 nếu còn câu), cảnh báo trùng tên khi tạo/sửa, gộp nhiều khái niệm cùng chủ đề vào một đích (chuyển câu sang đích rồi xoá nguồn, một transaction).
+- Nguồn & sinh: `SourceDrawer` (text/URL/PDF) + `JobForm` + bảng job poll 2s. Job `succeeded` chưa duyệt tự mở `ReviewModal` một lần (ref giữ id đã mở). Modal hai cột: chọn candidate, `CandidateEditor` tái dùng `QuestionEditor` (candidateMode) nhưng PATCH candidate; bỏ câu gọi DELETE; commit gửi `include`/`force`, 422 tương tự thì bật force và yêu cầu bấm Lưu lần nữa; commit xoá cache câu hỏi/khái niệm.
+- Chủ đề: bảng có `counts` câu hỏi theo trạng thái (API), sửa tên inline, xoá qua `useConfirm` (409 nếu còn khái niệm). Tài khoản: tạo trong drawer; sửa vai trò/3 giới hạn `daily_minutes`/`daily_new_concepts`/`busy_minutes`/mật khẩu/khoá trong drawer, khoá và xoá đều confirm. Không tự hạ quyền chính mình (API trả 409). Tổng quan (`/admin`) có số câu và số khái niệm đã xuất bản.
 - `useToast`/`useConfirm` bọc trong `main.tsx`; mọi thao tác phá huỷ đi qua confirm, thao tác thành công có toast. Form lỗi giữ nguyên dữ liệu và không đóng drawer.
 
 ## Chạy và kiểm
@@ -148,8 +159,8 @@ Smoke test cần stack đầy đủ (plan 2 và 3) và dùng nginx thật trong 
 ## Giới hạn đã biết
 
 - Học cần mạng. Không có hàng đợi offline, không đồng bộ.
-- Câu hỏi trong hàng đợi học có sẵn `answer`/`explanation` để client tự chấm. Vì kho nội dung dùng chung, người dùng đăng nhập có thể tra đáp án của câu nằm trong đề; API đề vẫn không gửi đáp án trước khi nộp. Chặn hẳn cần chấm câu hỏi ở server (ngoài phạm vi bản này).
-- Admin sửa item bằng form theo `kind`; tab JSON vẫn có cho trường hợp đặc biệt.
+- Queue học không gửi `answer`/`explanation`/`reference_answer`/`key_points`/`tradeoffs`; `mcq`/`true_false` được server chấm (`POST /api/study/attempts`), `flashcard`/`vocab` lấy mặt sau qua `/reveal` (chỉ câu published), `short_answer`/`scenario` chờ người học xác nhận qua `/grade`. AI chấm tự luận và gợi ý grade ở bước 5.
+- Admin sửa câu hỏi bằng form theo `format` (6 định dạng) hoặc tab JSON; câu mở sửa đáp án tham chiếu được, đáp án câu trắc nghiệm trong đề đã publish vẫn bị khoá.
 - Nộp bài đã được server chấm nhưng phản hồi bị mất: lần nộp sau trả 409, runner tự tải kết quả đã lưu qua `GET /api/attempts/{id}` và hiện màn kết quả. Mở lại đề vẫn tạo attempt mới (server cho phép làm lại); bài cũ xem từ tab Lịch sử của `/exams` qua `?attempt=`.
 - Banner cài app chỉ hiện khi Chromium phát `beforeinstallprompt`; Safari iOS không có sự kiện này nên không thấy banner.
 - Hàng đợi duyệt phân trang theo `offset`/`limit` (mặc định 50), không hiển thị tổng vì API chưa trả.

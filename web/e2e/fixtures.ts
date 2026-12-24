@@ -20,10 +20,33 @@ async function post(api: APIRequestContext, path: string, data?: unknown): Promi
   return text ? JSON.parse(text) : null;
 }
 
+async function createQuestion(
+  admin: APIRequestContext,
+  topicId: number,
+  body: {
+    concept: string;
+    format: string;
+    mastery_level: number;
+    level: "easy" | "medium" | "hard";
+    content: Record<string, unknown>;
+  },
+): Promise<number> {
+  const created = await post(admin, "/api/admin/questions", {
+    topic_id: topicId,
+    concept: { title: body.concept, summary: "" },
+    format: body.format,
+    mastery_level: body.mastery_level,
+    level: body.level,
+    content: body.content,
+  });
+  await post(admin, `/api/admin/questions/${created.id}/publish`);
+  return created.id as number;
+}
+
 /**
- * Flashcards are level "easy" and questions are level "hard", so a test can
- * pick one kind with /study?topic_id=<id>&level=<level>, whatever else the
- * database already contains.
+ * Flashcards are level "easy", mcq questions are level "hard" and one
+ * short_answer is level "medium", so a test can pick one format with
+ * /study?topic_id=<id>&level=<level>.
  */
 async function seed(admin: APIRequestContext): Promise<Seed> {
   const suffix = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -32,28 +55,41 @@ async function seed(admin: APIRequestContext): Promise<Seed> {
   await post(admin, "/api/admin/users", { username, password, role: "user" });
 
   const topic = await post(admin, "/api/admin/topics", { name: `E2E ${suffix}` });
-  const items = [
-    ...[1, 2].map((n) => ({
+  for (const n of [1, 2]) {
+    await createQuestion(admin, topic.id, {
+      concept: `E2E thẻ ${n} ${suffix}`,
+      format: "flashcard",
+      mastery_level: 1,
       level: "easy",
-      kind: "flashcard",
       content: { front: `E2E thẻ ${n} ${suffix}`, back: `Mặt sau ${n}` },
-    })),
-    ...[1, 2].map((n) => ({
+    });
+  }
+  for (const n of [1, 2]) {
+    await createQuestion(admin, topic.id, {
+      concept: `E2E câu ${n} ${suffix}`,
+      format: "mcq",
+      mastery_level: 2,
       level: "hard",
-      kind: "question",
       content: {
-        type: "mcq",
         prompt: `E2E câu ${n} ${suffix}`,
         options: [RIGHT, WRONG],
         answer: RIGHT,
         explanation: "Giải thích",
       },
-    })),
-  ];
-  for (const item of items) {
-    const created = await post(admin, "/api/admin/items", { topic_id: topic.id, ...item });
-    await post(admin, `/api/admin/items/${created.id}/publish`);
+    });
   }
+  await createQuestion(admin, topic.id, {
+    concept: `E2E tự luận ${suffix}`,
+    format: "short_answer",
+    mastery_level: 3,
+    level: "medium",
+    content: {
+      prompt: `E2E tự luận ${suffix}`,
+      reference_answer: `Đáp án tham chiếu ${suffix}`,
+      key_points: ["Ý một", "Ý hai"],
+      explanation: "",
+    },
+  });
 
   const examTitle = `E2E đề ${suffix}`;
   const exam = await post(admin, "/api/admin/exams", {

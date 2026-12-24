@@ -8,13 +8,19 @@ Nguồn: spec mục 4–5. Code: `backend/app/extract.py`, `chunking.py`, `llm.p
 1. Admin tạo nguồn: dán văn bản, tải PDF hoặc nhập URL. `api` trích văn bản ngay trong
    request và trả `preview` 500 ký tự.
 2. Admin tạo job: chọn nguồn, chủ đề, loại nội dung (`flashcard`/`vocab`/`question`) và số
-   item theo từng level. `api` ghi `generation_jobs` rồi trả ngay.
+   câu theo từng level. `api` ghi `generation_jobs` rồi trả ngay. Bước 3 giữ nguyên tham số
+   `kind`; bước 4 đổi sang nhóm `{format, mastery_level, level, count}`.
 3. Runner **trong process `api`** claim job, chia văn bản thành chunk, gọi LLM tuần tự và ghi
-   `generation_candidates`. Không có item nào được tạo ở bước này.
-4. Runner gắn embedding và điểm trùng cho candidate, rồi đánh job `succeeded`.
+   `generation_candidates` (bước 3 vẫn lưu `kind`; candidate `question` giữ `content.type`
+   để bước 4 chuyển sang từng format). Không có câu hỏi nào được tạo ở bước này.
+4. Runner gắn embedding và điểm trùng cho candidate theo `format = legacy_format(kind,
+   content)`, rồi đánh job `succeeded`.
 5. Admin poll job; khi xong, mở modal duyệt: sửa, xoá, chọn từng câu.
-6. `POST /api/admin/jobs/{id}/commit` mới ghi `items` (mặc định `draft`, tuỳ chọn
-   `published`).
+6. `POST /api/admin/jobs/{id}/commit` mới ghi `questions` và `concepts` (mặc định `draft`,
+   tuỳ chọn `published`). Bước 3 tạm thời tạo một concept riêng cho từng candidate
+   (`title = question_title(format, content)`, `summary = ""`), `format = legacy_format(...)`,
+   `mastery_level = default_mastery(format)`; admin gộp các concept mảnh sau. Bước 4 thay
+   bằng concept nhóm thật.
 
 Không có tiến trình nền riêng. Một instance `api` giữ advisory lock và chạy runner; instance
 khác vẫn phục vụ request.
@@ -51,8 +57,10 @@ lần không kèm tham số rồi dựa vào prompt + validate + retry.
 {"items": [{"level": "easy|medium|hard|expert", "content": {"...": "..."}}]}
 ```
 
-`content` validate bằng pydantic theo `kind`; item vượt số lượng bị bỏ; sai schema retry một
-lần, sai nữa thì job `failed` với lý do.
+`content` validate bằng pydantic theo format suy ra từ `kind` (`legacy_format`): `flashcard`,
+`vocab`, hoặc `mcq`/`true_false` theo `content.type` của `question`. Candidate `question` lưu
+lại `content.type` để bước 4 biết format; các câu không phải `question` không có `type`.
+Câu vượt số lượng bị bỏ; sai schema retry một lần, sai nữa thì job `failed` với lý do.
 
 ## Chống trùng
 
@@ -60,15 +68,17 @@ Ba lớp, chạy khi sinh candidate và chạy lại lúc commit:
 
 | Lớp | Cách | Hành vi |
 |---|---|---|
-| Hash chính xác | `(topic_id, content_hash)` | Trùng trong cùng topic: chặn |
-| Cosine embedding | `items.embedding <=> candidate.embedding`, cùng `kind` | ≥ 0.97 cùng topic: chặn; ≥ 0.92: cảnh báo, cần `force` |
-| Trigram | `similarity(items.content_key, candidate.content_key)` | Fallback khi không có embedding; ≥ 0.85 cảnh báo |
+| Hash chính xác | `(topic_id, content_hash)` | Trùng trong cùng topic: chặn; khác chủ đề cảnh báo |
+| Cosine embedding | `questions.embedding <=> candidate.embedding`, cùng `format` | ≥ 0.97 cùng topic: chặn; ≥ 0.92: cảnh báo, cần `force` |
+| Trigram | `similarity(questions.content_key, candidate.content_key)`, cùng `format` | Fallback khi không có embedding; ≥ 0.85 cảnh báo |
 
 - Trùng chéo chủ đề chỉ cảnh báo, không chặn.
-- Item `archived` vẫn tham gia so khớp.
+- Câu `archived` vẫn tham gia so khớp.
 - Lỗi gateway embeddings không làm job thất bại: candidate không có vector và dùng trigram.
 - `QUIZZ_EMBEDDING_MODEL` rỗng = tắt so khớp ngữ nghĩa.
-- `content_key` là `fold()` của prompt/front/word+POS: NFC, casefold, gộp khoảng trắng.
+- `content_key` là `fold()` của: flashcard → `front`; vocab → `word` + `part_of_speech`; mcq,
+  true_false, short_answer → `prompt`; scenario → `situation` + `prompt` (NFC, casefold, gộp
+  khoảng trắng). `content_hash = sha256(f"{format}\\n{content_key}")`.
 
 ## Hạ tầng extension
 
@@ -116,10 +126,16 @@ Dev/test: `make db-extensions`. Production: chạy `deploy/extensions.sql` bằn
 ## Commit
 
 - Chỉ nhận job `succeeded`.
-- Mỗi candidate trong `items` có thể kèm `content`/`level` đã sửa và `force`.
-- Chèn `items` trong một transaction; trùng chính xác tự bỏ và trả trong `skipped`.
-- Candidate đã `saved` bị bỏ qua, nên commit lại không nhân đôi.
-- `publish=true` tạo item `published`; mặc định `draft`.
+- Body bước 3 vẫn là `items[]`; mỗi candidate có thể kèm `content`/`level` đã sửa và `force`.
+- Với mỗi candidate được lưu, commit tạo một `Concept` (`title = question_title(format,
+  content)`, `summary = ""`) và một `Question` (`format = legacy_format(kind, content)`,
+  `mastery_level = default_mastery(format)`, `source_id` là nguồn của job) trong một
+  transaction. `content` lưu vào câu đã bỏ `type` với câu trắc nghiệm.
+- `CommitOut` trả `{saved, skipped, items: list[QuestionOut]}`; `SkippedOut` có
+  `question_id` khi trùng trong chủ đề. Trùng hash bị bỏ, không để lại concept rỗng.
+- Candidate đã `saved` bị bỏ qua, candidate `discarded` được báo `missing`, nên commit lại
+  không nhân đôi.
+- `publish=true` tạo câu `published`; mặc định `draft`.
 
 ## Chạy lại và lỗi
 
