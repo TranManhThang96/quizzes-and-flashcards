@@ -15,7 +15,7 @@ export function formatResult(items: readonly AttemptItem[], score: number | null
 }
 
 function savedOrLocal(item: AttemptItem, local: Readonly<Record<number, string>>): string | null {
-  return local[item.item_id] ?? item.saved_answer ?? null;
+  return local[item.question_id] ?? item.saved_answer ?? null;
 }
 
 /** How many questions have an answer, counting answers not yet echoed by the server. */

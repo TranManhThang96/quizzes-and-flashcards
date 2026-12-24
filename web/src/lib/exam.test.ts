@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { AttemptItem } from "../api/types";
 import { answeredCount, countCorrect, firstUnanswered, formatResult, formatScore, onlyWrong, resultCounts } from "./exam";
 
-function item(item_id: number, saved: string | null, correct: boolean | null = null): AttemptItem {
+function item(question_id: number, saved: string | null, correct: boolean | null = null): AttemptItem {
   return {
-    item_id,
-    position: item_id,
+    question_id,
+    position: question_id,
     topic_id: 1,
     level: "easy",
     question_type: "mcq",
@@ -51,6 +51,6 @@ describe("exam helpers", () => {
 
   it("filters to the questions that were not correct", () => {
     const items = [item(1, "a", true), item(2, "b", false), item(3, null, false)];
-    expect(onlyWrong(items).map((entry) => entry.item_id)).toEqual([2, 3]);
+    expect(onlyWrong(items).map((entry) => entry.question_id)).toEqual([2, 3]);
   });
 });

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { kindLabel, levelBadge, statusBadge } from "./status";
+import { formatLabel, levelBadge, statusBadge } from "./status";
 
-describe("statusBadge", () => {
-  it("maps item statuses to tones", () => {
+describe("badges", () => {
+  it("maps statuses and levels", () => {
     expect(statusBadge("draft").tone).toBe("warn");
     expect(statusBadge("published").tone).toBe("ok");
-    expect(statusBadge("archived").tone).toBe("muted");
-  });
-  it("maps levels", () => {
     expect(levelBadge("expert").label).toBe("expert");
   });
-  it("maps kinds", () => {
-    expect(kindLabel("question")).toBe("Trắc nghiệm");
+  it("labels every format", () => {
+    expect(["flashcard", "vocab", "mcq", "true_false", "short_answer", "scenario"].map(formatLabel)).toEqual([
+      "Flashcard", "Từ vựng", "Trắc nghiệm", "Đúng / Sai", "Tự luận", "Tình huống",
+    ]);
   });
 });

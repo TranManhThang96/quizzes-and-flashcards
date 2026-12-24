@@ -43,9 +43,13 @@ export type Assessment = TopicInsight["assessment"];
 export type AttemptSummary = Res<"/api/attempts", "get">[number];
 export type VocabPage = Res<"/api/vocab", "get">;
 export type VocabItem = VocabPage["items"][number];
-export type Grade = Body<"/api/review/answer", "post">["grade"];
-export type Confidence = Body<"/api/review/answer", "post">["confidence"];
-export type ReviewSource = NonNullable<Body<"/api/review/answer", "post">["source"]>;
+export type StudyAttemptIn = Body<"/api/study/attempts", "post">;
+export type StudyAttempt = Res<"/api/study/attempts", "post">;
+export type StudyEvaluation = NonNullable<StudyAttempt["evaluation"]>;
+export type Reveal = Res<"/api/study/questions/{question_id}/reveal", "post">;
+export type Grade = NonNullable<StudyAttemptIn["grade"]>;
+export type Confidence = StudyAttemptIn["confidence"];
+export type ReviewSource = StudyAttemptIn["context"];
 
 export type ExamSummary = Res<"/api/exams", "get">[number];
 export type ExamDetail = Res<"/api/exams/{exam_id}", "get">;
@@ -53,16 +57,17 @@ export type Attempt = Res<"/api/attempts/{attempt_id}", "get">;
 export type AttemptItem = Attempt["items"][number];
 
 export type AdminOverview = Res<"/api/admin/overview", "get">;
-export type AdminItem = Res<"/api/admin/items", "get">[number];
-export type DuplicateResult = Res<"/api/admin/items/check-duplicate", "post">;
+export type AdminQuestion = Res<"/api/admin/questions", "get">[number];
+export type AdminConcept = Res<"/api/admin/concepts", "get">[number];
+export type DuplicateResult = Res<"/api/admin/questions/check-duplicate", "post">;
 
 /** `find_matches` rows are free-form in OpenAPI, so pin the contract here. */
 export interface DuplicateMatch {
-  item_id: number;
+  question_id: number;
   topic_id: number;
   topic_name: string;
   level: string;
-  kind: string;
+  format: string;
   title: string;
   status: string;
   similarity: number;

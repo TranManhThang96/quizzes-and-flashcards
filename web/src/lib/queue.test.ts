@@ -3,20 +3,24 @@ import type { QueueCard } from "../api/types";
 import { groupByTopic, orderForDisplay, summarizeQueue, summaryText } from "./queue";
 
 function card(
-  item_id: number,
+  question_id: number,
   is_new: boolean,
   due_at: string | null,
   topic: [number, string] = [1, "Toán"],
 ): QueueCard {
   return {
-    item_id,
+    question_id,
+    concept_id: 1,
+    concept_title: "Khái niệm",
     topic_id: topic[0],
     topic_name: topic[1],
-    kind: "flashcard",
+    format: "flashcard",
+    mastery_level: 1,
     level: "easy",
     content: {},
     is_new,
     due_at,
+    reason: "due",
   };
 }
 
@@ -28,13 +32,13 @@ describe("queue display", () => {
       card(3, false, "2026-11-01T08:00:00Z"),
       card(4, true, null),
     ];
-    expect(orderForDisplay(cards).map((c) => c.item_id)).toEqual([3, 2, 1, 4]);
+    expect(orderForDisplay(cards).map((c) => c.question_id)).toEqual([3, 2, 1, 4]);
   });
 
   it("does not reorder or mutate the input", () => {
     const cards = [card(1, true, null), card(2, false, "2026-11-01T08:00:00Z")];
     orderForDisplay(cards);
-    expect(cards.map((c) => c.item_id)).toEqual([1, 2]);
+    expect(cards.map((c) => c.question_id)).toEqual([1, 2]);
   });
 
   it("counts due and new cards", () => {

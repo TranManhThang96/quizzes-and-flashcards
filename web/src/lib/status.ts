@@ -5,7 +5,7 @@ export interface BadgeSpec {
   label: string;
 }
 
-/** Item lifecycle → badge wording and tone. */
+/** Question lifecycle → badge wording and tone. */
 export function statusBadge(status: string): BadgeSpec {
   switch (status) {
     case "draft":
@@ -34,16 +34,22 @@ export function levelBadge(level: string): BadgeSpec {
   }
 }
 
-/** Kind values are English in the API; admins read Vietnamese labels. */
-export function kindLabel(kind: string): string {
-  switch (kind) {
-    case "question":
-      return "Trắc nghiệm";
+/** Format values are English in the API; admins read Vietnamese labels. */
+export function formatLabel(format: string): string {
+  switch (format) {
     case "flashcard":
       return "Flashcard";
     case "vocab":
       return "Từ vựng";
+    case "mcq":
+      return "Trắc nghiệm";
+    case "true_false":
+      return "Đúng / Sai";
+    case "short_answer":
+      return "Tự luận";
+    case "scenario":
+      return "Tình huống";
     default:
-      return kind;
+      return format;
   }
 }
