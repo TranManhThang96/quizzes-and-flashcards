@@ -29,6 +29,7 @@ export function SessionSummary({
 
   const leave = () => {
     void client.invalidateQueries({ queryKey: qk.stats });
+    void client.invalidateQueries({ queryKey: qk.insights });
     void client.invalidateQueries({ queryKey: ["queue"] });
     void client.invalidateQueries({ queryKey: qk.wrong });
     void client.invalidateQueries({ queryKey: qk.attempts });

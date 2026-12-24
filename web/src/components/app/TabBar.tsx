@@ -13,7 +13,7 @@ export const TAB_ITEMS: readonly {
   { to: "/study", label: "Ôn", icon: "play" },
   { to: "/exams", label: "Đề", icon: "target" },
   { to: "/vocab", label: "Từ vựng", icon: "book" },
-  { to: "/stats", label: "Thống kê", icon: "chart" },
+  { to: "/insights", label: "Kiến thức", icon: "chart" },
 ];
 
 export function TabBar() {

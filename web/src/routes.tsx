@@ -11,7 +11,7 @@ const Today = lazy(() => import("./pages/user/Today"));
 const Study = lazy(() => import("./pages/user/Study"));
 const ReviewWrong = lazy(() => import("./pages/user/ReviewWrong"));
 const Vocab = lazy(() => import("./pages/user/Vocab"));
-const Stats = lazy(() => import("./pages/user/Stats"));
+const Insights = lazy(() => import("./pages/user/Insights"));
 const Exams = lazy(() => import("./pages/user/Exams"));
 const ExamPage = lazy(() => import("./pages/user/ExamPage"));
 const AdminLayout = lazy(() => import("./components/AdminLayout"));
@@ -30,7 +30,7 @@ const userRoutes: RouteObject[] = [
   { path: "/study", element: page(<Study />) },
   { path: "/review-wrong", element: page(<ReviewWrong />) },
   { path: "/vocab", element: page(<Vocab />) },
-  { path: "/stats", element: page(<Stats />) },
+  { path: "/insights", element: page(<Insights />) },
   { path: "/exams", element: page(<Exams />) },
   { path: "/exams/:id", element: page(<ExamPage />) },
 ];

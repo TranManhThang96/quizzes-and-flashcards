@@ -20,6 +20,7 @@ import type {
   CommitResult,
   Job,
   JobCreate,
+  Knowledge,
   Me,
   Query,
   QueueCard,
@@ -38,6 +39,7 @@ export const qk = {
   topics: ["topics"] as const,
   stats: ["stats"] as const,
   series: (days: number) => ["stats", "series", days] as const,
+  insights: ["insights"] as const,
   attempts: ["attempts"] as const,
   queue: (query: object) => ["queue", query] as const,
   wrong: ["wrong"] as const,
@@ -78,6 +80,7 @@ export const userApi = {
   stats: () => api.get<Stats>("/api/stats"),
   statsSeries: (days = 30) =>
     api.get<StatsSeries>("/api/stats/series", { days }),
+  insights: () => api.get<Knowledge>("/api/insights/knowledge"),
   attempts: (query: Query<"/api/attempts"> = { limit: 50 }) =>
     api.get<AttemptSummary[]>("/api/attempts", query),
   attempt: (id: number) => api.get<Attempt>(`/api/attempts/${id}`),
