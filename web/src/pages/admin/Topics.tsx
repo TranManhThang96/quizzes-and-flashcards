@@ -64,7 +64,7 @@ function Actions({ topic }: { topic: AdminTopic }) {
   const onDelete = async () => {
     const ok = await confirm({
       title: `Xoá chủ đề “${topic.name}”?`,
-      body: "Chỉ xoá được chủ đề không còn item. Thao tác này không hoàn tác.",
+      body: "Chỉ xoá được chủ đề không còn khái niệm. Thao tác này không hoàn tác.",
       confirmLabel: "Xoá chủ đề",
       tone: "danger",
     });
@@ -116,7 +116,7 @@ export default function Topics() {
     },
     {
       key: "counts",
-      header: "Items",
+      header: "Câu hỏi",
       width: "220px",
       render: (topic) => (
         <span className="flex flex-wrap gap-1">
@@ -142,7 +142,7 @@ export default function Topics() {
     <div className="grid gap-5">
       <PageHeader
         title="Chủ đề"
-        description="Mỗi item thuộc đúng một chủ đề; slug ổn định sau khi tạo."
+        description="Mỗi câu hỏi thuộc đúng một chủ đề; slug ổn định sau khi tạo."
         action={<Button size="sm" icon={<span aria-hidden>+</span>} onClick={() => setCreating(true)}>Thêm chủ đề</Button>}
       />
       <Toolbar search={search} onSearch={setSearch} placeholder="Tìm chủ đề…" />
@@ -151,7 +151,7 @@ export default function Topics() {
         rows={rows}
         columns={columns}
         loading={topics.isPending}
-        empty={<EmptyState title="Chưa có chủ đề" body="Tạo chủ đề trước khi thêm item." />}
+        empty={<EmptyState title="Chưa có chủ đề" body="Tạo chủ đề trước khi thêm câu hỏi." />}
       />
       <Modal
         open={creating}

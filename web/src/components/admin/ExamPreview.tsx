@@ -1,5 +1,6 @@
-import type { AdminItem } from "../../api/types";
-import { itemTitle } from "../../lib/itemText";
+import type { AdminQuestion } from "../../api/types";
+import { questionTitle } from "../../lib/questionText";
+import { formatLabel } from "../../lib/status";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { EmptyState } from "./EmptyState";
@@ -11,9 +12,9 @@ export function ExamPreview({
   replacing,
   replaceFailed,
 }: {
-  items: AdminItem[];
+  items: AdminQuestion[];
   topicName: (id: number) => string;
-  onReplace: (item: AdminItem) => void;
+  onReplace: (item: AdminQuestion) => void;
   replacing: boolean;
   replaceFailed: boolean;
 }) {
@@ -39,10 +40,11 @@ export function ExamPreview({
               <p className="flex items-center gap-1 text-[11px] text-muted">
                 {topicName(item.topic_id)}
                 <Badge tone="muted">{item.level}</Badge>
+                <Badge tone="muted">{formatLabel(item.format)}</Badge>
                 <span className="font-mono">#{item.id}</span>
               </p>
-              <p className="truncate text-[13px]" title={itemTitle(item)}>
-                {itemTitle(item)}
+              <p className="truncate text-[13px]" title={questionTitle(item)}>
+                {questionTitle(item)}
               </p>
             </div>
             <Button size="sm" variant="secondary" disabled={replacing} onClick={() => onReplace(item)}>

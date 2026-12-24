@@ -1,5 +1,5 @@
 import { PageHeader } from "../../components/admin/PageHeader";
-import { ItemTable } from "../../components/admin/ItemTable";
+import { QuestionTable } from "../../components/admin/QuestionTable";
 
 export default function Drafts() {
   return (
@@ -8,7 +8,7 @@ export default function Drafts() {
         title="Duyệt nháp"
         description="Nội dung AI sinh ra nằm ở đây cho tới khi được xuất bản hoặc bỏ."
       />
-      <ItemTable statusLocked showSource allowArchiveAll />
+      <QuestionTable statusLocked showSource allowArchiveAll />
     </div>
   );
 }

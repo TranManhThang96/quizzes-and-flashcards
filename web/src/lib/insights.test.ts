@@ -32,13 +32,14 @@ describe("insights formatting", () => {
 
   it("describes a blind spot by count and average confidence", () => {
     const spot = {
-      item_id: 1,
+      concept_id: 1,
+      concept_title: "2 + 2?",
       topic_id: 1,
       topic_name: "Toán",
-      title: "2 + 2?",
       count: 3,
       last_at: "2026-12-20T05:00:00Z",
       avg_confidence: 3.6667,
+      question_ids: [1],
     } satisfies BlindSpot;
 
     expect(blindSpotMeta(spot)).toBe("Sai 3 lần · tự tin TB 3.7/4");

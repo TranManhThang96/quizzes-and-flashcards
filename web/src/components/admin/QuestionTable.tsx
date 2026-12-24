@@ -2,10 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { adminApi, qk } from "../../api/endpoints";
-import type { AdminItem } from "../../api/types";
-import { kindLabel, levelBadge, statusBadge } from "../../lib/status";
-import { itemSummary, itemTitle } from "../../lib/itemText";
-import { LEVELS } from "../../lib/levels";
+import type { AdminQuestion } from "../../api/types";
+import { MASTERY_LEVELS, masteryLabel } from "../../lib/mastery";
+import { FORMATS, type Format } from "../../lib/questionForm";
+import { questionSummary, questionTitle } from "../../lib/questionText";
+import { formatLabel, levelBadge, statusBadge } from "../../lib/status";
+import { LEVELS, type Level } from "../../lib/levels";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Select } from "../ui/field";
@@ -14,17 +16,17 @@ import { useToast } from "../ui/Toast";
 import { ErrorNote } from "../ui";
 import { DataTable, type Column } from "./DataTable";
 import { EmptyState } from "./EmptyState";
-import { ItemDrawer } from "./ItemDrawer";
+import { QuestionDrawer } from "./QuestionDrawer";
 import { Pagination } from "./Pagination";
 import { Toolbar } from "./Toolbar";
 
-type ItemStatus = "draft" | "published" | "archived";
+type QuestionStatus = "draft" | "published" | "archived";
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("vi-VN");
 }
 
-export function ItemTable({
+export function QuestionTable({
   statusLocked = false,
   showSource = false,
   allowArchiveAll = false,
@@ -44,7 +46,9 @@ export function ItemTable({
     return fromUrl === "draft" || fromUrl === "published" || fromUrl === "archived" ? fromUrl : "";
   });
   const [topicId, setTopicId] = useState("");
-  const [kind, setKind] = useState("");
+  const [conceptId, setConceptId] = useState("");
+  const [format, setFormat] = useState("");
+  const [mastery, setMastery] = useState("");
   const [level, setLevel] = useState("");
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
@@ -53,36 +57,50 @@ export function ItemTable({
 
   useEffect(() => {
     setSelected(new Set());
-  }, [status, topicId, kind, level, page, pageSize]);
+  }, [status, topicId, conceptId, format, mastery, level, page, pageSize]);
 
   const topics = useQuery({ queryKey: qk.admin.topics, queryFn: adminApi.topics });
+  const conceptQuery = { topic_id: topicId ? Number(topicId) : undefined };
+  const concepts = useQuery({
+    queryKey: qk.admin.concepts(conceptQuery),
+    queryFn: () => adminApi.concepts(conceptQuery),
+  });
   const query = {
-    status: (statusLocked ? "draft" : status || undefined) as ItemStatus | undefined,
+    status: (statusLocked ? "draft" : status || undefined) as QuestionStatus | undefined,
     topic_id: topicId ? Number(topicId) : undefined,
-    kind: (kind || undefined) as "flashcard" | "vocab" | "question" | undefined,
-    level: (level || undefined) as "easy" | "medium" | "hard" | "expert" | undefined,
+    concept_id: conceptId ? Number(conceptId) : undefined,
+    format: (format || undefined) as Format | undefined,
+    mastery_level: mastery ? Number(mastery) : undefined,
+    level: (level || undefined) as Level | undefined,
     limit: pageSize,
     offset: page * pageSize,
   };
-  const items = useQuery({
-    queryKey: qk.admin.items(query),
-    queryFn: () => adminApi.items(query),
+  const questions = useQuery({
+    queryKey: qk.admin.questions(query),
+    queryFn: () => adminApi.questions(query),
   });
 
   const reset = (setter: (value: string) => void) => (value: string) => {
     setter(value);
     setPage(0);
   };
+  const onTopicChange = (value: string) => {
+    setTopicId(value);
+    setConceptId("");
+    setPage(0);
+  };
 
   const names = new Map(topics.data?.map((topic) => [topic.id, topic.name]));
   const needle = search.trim().toLowerCase();
-  const rows = (items.data ?? []).filter((item) => {
+  const rows = (questions.data ?? []).filter((question) => {
     if (!needle) return true;
-    return `${item.id} ${itemTitle(item)} ${itemSummary(item)}`.toLowerCase().includes(needle);
+    return `${question.id} ${questionTitle(question)} ${questionSummary(question)} ${question.concept_title}`
+      .toLowerCase()
+      .includes(needle);
   });
 
   const refresh = () => {
-    void client.invalidateQueries({ queryKey: qk.admin.itemsAll });
+    void client.invalidateQueries({ queryKey: qk.admin.questionsAll });
     void client.invalidateQueries({ queryKey: ["admin", "overview"] });
   };
 
@@ -93,8 +111,8 @@ export function ItemTable({
       let failed = 0;
       for (const id of ids) {
         try {
-          if (action === "publish") await adminApi.publishItem(id);
-          else await adminApi.archiveItem(id);
+          if (action === "publish") await adminApi.publishQuestion(id);
+          else await adminApi.archiveQuestion(id);
           done += 1;
         } catch {
           failed += 1;
@@ -104,7 +122,7 @@ export function ItemTable({
     },
     onSuccess: ({ done, failed }, action) => {
       toast.show(
-        `${action === "publish" ? "Đã xuất bản" : "Đã lưu trữ"} ${done} item${failed ? `, ${failed} lỗi` : ""}`,
+        `${action === "publish" ? "Đã xuất bản" : "Đã lưu trữ"} ${done} câu hỏi${failed ? `, ${failed} lỗi` : ""}`,
         failed ? "warn" : "ok",
       );
       setSelected(new Set());
@@ -118,7 +136,7 @@ export function ItemTable({
       let failed = 0;
       for (const row of rows) {
         try {
-          await adminApi.archiveItem(row.id);
+          await adminApi.archiveQuestion(row.id);
           done += 1;
         } catch {
           failed += 1;
@@ -148,8 +166,8 @@ export function ItemTable({
     if (selected.size === 0) return;
     if (action === "archive") {
       const ok = await confirm({
-        title: `Lưu trữ ${selected.size} item?`,
-        body: "Item đã lưu trữ sẽ rời khỏi kho published và hàng đợi duyệt.",
+        title: `Lưu trữ ${selected.size} câu hỏi?`,
+        body: "Câu hỏi đã lưu trữ sẽ rời khỏi kho published và hàng đợi duyệt.",
         confirmLabel: "Lưu trữ",
         tone: "danger",
       });
@@ -158,53 +176,66 @@ export function ItemTable({
     bulk.mutate(action);
   };
 
-  const columns: Column<AdminItem>[] = [
+  const columns: Column<AdminQuestion>[] = [
     {
       key: "id",
       header: "ID",
       width: "70px",
-      sortValue: (item) => item.id,
-      render: (item) => <span className="font-mono text-[12px] text-muted">{item.id}</span>,
+      sortValue: (question) => question.id,
+      render: (question) => <span className="font-mono text-[12px] text-muted">{question.id}</span>,
     },
     {
       key: "title",
       header: "Tiêu đề",
-      sortValue: (item) => itemTitle(item),
-      render: (item) => (
+      sortValue: (question) => questionTitle(question),
+      render: (question) => (
         <div className="max-w-[28rem]">
-          <p className="truncate" title={itemTitle(item)}>
-            {itemTitle(item)}
+          <p className="truncate" title={questionTitle(question)}>
+            {questionTitle(question)}
           </p>
-          <p className="truncate text-[11px] text-muted">{itemSummary(item)}</p>
+          <p className="truncate text-[11px] text-muted">{questionSummary(question)}</p>
         </div>
       ),
     },
     {
-      key: "kind",
-      header: "Loại",
-      width: "110px",
-      render: (item) => <Badge tone="muted">{kindLabel(item.kind)}</Badge>,
+      key: "format",
+      header: "Định dạng",
+      width: "130px",
+      render: (question) => <Badge tone="muted">{formatLabel(question.format)}</Badge>,
+    },
+    {
+      key: "mastery",
+      header: "Mức",
+      width: "130px",
+      sortValue: (question) => question.mastery_level,
+      render: (question) => <span className="text-[12px]">{masteryLabel(question.mastery_level)}</span>,
     },
     {
       key: "level",
       header: "Level",
       width: "90px",
-      sortValue: (item) => item.level,
-      render: (item) => <Badge tone={levelBadge(item.level).tone}>{item.level}</Badge>,
+      sortValue: (question) => question.level,
+      render: (question) => <Badge tone={levelBadge(question.level).tone}>{question.level}</Badge>,
     },
     {
       key: "topic",
       header: "Chủ đề",
       width: "150px",
-      render: (item) => (
-        <span className="truncate text-[12px]">{names.get(item.topic_id) ?? `#${item.topic_id}`}</span>
+      render: (question) => (
+        <span className="truncate text-[12px]">{names.get(question.topic_id) ?? `#${question.topic_id}`}</span>
       ),
+    },
+    {
+      key: "concept",
+      header: "Khái niệm",
+      width: "180px",
+      render: (question) => <span className="truncate text-[12px]">{question.concept_title}</span>,
     },
     {
       key: "status",
       header: "Trạng thái",
       width: "120px",
-      render: (item) => <Badge tone={statusBadge(item.status).tone}>{statusBadge(item.status).label}</Badge>,
+      render: (question) => <Badge tone={statusBadge(question.status).tone}>{statusBadge(question.status).label}</Badge>,
     },
     ...(showSource
       ? [
@@ -212,9 +243,9 @@ export function ItemTable({
             key: "source",
             header: "Nguồn",
             width: "80px",
-            render: (item: AdminItem) => (
+            render: (question: AdminQuestion) => (
               <span className="font-mono text-[12px] text-muted">
-                {item.source_id ? `#${item.source_id}` : "—"}
+                {question.source_id ? `#${question.source_id}` : "—"}
               </span>
             ),
           },
@@ -224,8 +255,8 @@ export function ItemTable({
       key: "created",
       header: "Ngày",
       width: "100px",
-      sortValue: (item) => item.created_at,
-      render: (item) => <span className="text-[12px] text-muted">{formatDate(item.created_at)}</span>,
+      sortValue: (question) => question.created_at,
+      render: (question) => <span className="text-[12px] text-muted">{formatDate(question.created_at)}</span>,
     },
   ];
 
@@ -240,7 +271,7 @@ export function ItemTable({
             <option value="archived">Lưu trữ</option>
           </Select>
         )}
-        <Select aria-label="Chủ đề" className="h-8 min-h-8 w-40! text-[12px]" value={topicId} onChange={(event) => reset(setTopicId)(event.target.value)}>
+        <Select aria-label="Chủ đề" className="h-8 min-h-8 w-40! text-[12px]" value={topicId} onChange={(event) => onTopicChange(event.target.value)}>
           <option value="">Mọi chủ đề</option>
           {topics.data?.map((topic) => (
             <option key={topic.id} value={topic.id}>
@@ -248,11 +279,29 @@ export function ItemTable({
             </option>
           ))}
         </Select>
-        <Select aria-label="Loại" className="h-8 min-h-8 w-32! text-[12px]" value={kind} onChange={(event) => reset(setKind)(event.target.value)}>
-          <option value="">Mọi loại</option>
-          <option value="question">Trắc nghiệm</option>
-          <option value="flashcard">Flashcard</option>
-          <option value="vocab">Từ vựng</option>
+        <Select aria-label="Khái niệm" className="h-8 min-h-8 w-40! text-[12px]" value={conceptId} onChange={(event) => reset(setConceptId)(event.target.value)}>
+          <option value="">Mọi khái niệm</option>
+          {concepts.data?.map((concept) => (
+            <option key={concept.id} value={concept.id}>
+              {concept.title}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Định dạng" className="h-8 min-h-8 w-36! text-[12px]" value={format} onChange={(event) => reset(setFormat)(event.target.value)}>
+          <option value="">Mọi định dạng</option>
+          {FORMATS.map((entry) => (
+            <option key={entry} value={entry}>
+              {formatLabel(entry)}
+            </option>
+          ))}
+        </Select>
+        <Select aria-label="Mức làm chủ" className="h-8 min-h-8 w-36! text-[12px]" value={mastery} onChange={(event) => reset(setMastery)(event.target.value)}>
+          <option value="">Mọi mức</option>
+          {MASTERY_LEVELS.map((entry) => (
+            <option key={entry} value={entry}>
+              {masteryLabel(entry)}
+            </option>
+          ))}
         </Select>
         <Select aria-label="Level" className="h-8 min-h-8 w-28! text-[12px]" value={level} onChange={(event) => reset(setLevel)(event.target.value)}>
           <option value="">Mọi level</option>
@@ -279,19 +328,19 @@ export function ItemTable({
           ) : null}
         </div>
       </Toolbar>
-      <ErrorNote error={items.error} />
+      <ErrorNote error={questions.error} />
       <ErrorNote error={bulk.error ?? archiveAll.error} />
       <DataTable
         rows={rows}
         columns={columns}
-        loading={items.isPending}
+        loading={questions.isPending}
         selectable
         selected={selected}
         onSelectedChange={setSelected}
-        onRowClick={(item) => setDrawerId(item.id)}
+        onRowClick={(question) => setDrawerId(question.id)}
         empty={
           <EmptyState
-            title="Không có item nào"
+            title="Không có câu hỏi nào"
             body="Thử bỏ bớt bộ lọc, hoặc sinh nội dung từ màn Nguồn & sinh."
           />
         }
@@ -304,10 +353,10 @@ export function ItemTable({
           setPageSize(size);
           setPage(0);
         }}
-        hasNext={(items.data?.length ?? 0) === pageSize}
-        count={items.data?.length}
+        hasNext={(questions.data?.length ?? 0) === pageSize}
+        count={questions.data?.length}
       />
-      <ItemDrawer itemId={drawerId} onClose={() => setDrawerId(null)} onOpenItem={setDrawerId} />
+      <QuestionDrawer questionId={drawerId} onClose={() => setDrawerId(null)} onOpenQuestion={setDrawerId} />
     </div>
   );
 }

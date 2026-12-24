@@ -91,11 +91,11 @@ export default function Insights() {
           <ul className="grid gap-2">
             {report.blind_spots.map((spot) => (
               <li
-                key={spot.item_id}
+                key={spot.concept_id}
                 data-testid="blind-spot"
                 className="grid gap-0.5 rounded-2xl bg-surface-2 p-3"
               >
-                <span className="font-medium">{spot.title}</span>
+                <span className="font-medium">{spot.concept_title}</span>
                 <span className="text-sm text-muted">
                   {spot.topic_name} · {blindSpotMeta(spot)}
                 </span>

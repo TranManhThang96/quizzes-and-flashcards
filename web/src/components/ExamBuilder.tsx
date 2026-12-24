@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { adminApi, qk } from "../api/endpoints";
 import { messageFor, shortagesOf } from "../api/errors";
-import type { AdminExamDetail, AdminItem, ExamPreview as Preview } from "../api/types";
+import type { AdminExamDetail, AdminQuestion, ExamPreview as Preview } from "../api/types";
 import {
   duplicateKeys,
   rowsAreValid,
@@ -46,7 +46,7 @@ export function ExamBuilder({ onCreated }: { onCreated: (exam: AdminExamDetail) 
   const [rows, setRows] = useState<Row[]>(() => [newRow()]);
   const [preferWeak, setPreferWeak] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [picked, setPicked] = useState<AdminItem[]>([]);
+  const [picked, setPicked] = useState<AdminQuestion[]>([]);
 
   const build = toBuildRows(rows);
   const complete = rows.every((row) => row.topic_id !== "");
@@ -68,7 +68,7 @@ export function ExamBuilder({ onCreated }: { onCreated: (exam: AdminExamDetail) 
       const exam = await adminApi.createExam({ title, ...request });
       const ids = picked.map((item) => item.id);
       const same = exam.items.length === ids.length && exam.items.every((item, index) => item.id === ids[index]);
-      return same ? exam : adminApi.patchExam(exam.id, { item_ids: ids });
+      return same ? exam : adminApi.patchExam(exam.id, { question_ids: ids });
     },
     onSuccess: (exam) => {
       toast.show(`Đã tạo đề nháp “${exam.title}”`);
@@ -82,14 +82,20 @@ export function ExamBuilder({ onCreated }: { onCreated: (exam: AdminExamDetail) 
   });
 
   const replace = useMutation({
-    mutationFn: async (item: AdminItem) => {
-      const pool = await adminApi.items({
-        status: "published",
-        kind: "question",
-        topic_id: item.topic_id,
-        level: item.level as Level,
-        limit: 200,
-      });
+    mutationFn: async (item: AdminQuestion) => {
+      const pool = (
+        await Promise.all(
+          (["mcq", "true_false"] as const).map((format) =>
+            adminApi.questions({
+              status: "published",
+              format,
+              topic_id: item.topic_id,
+              level: item.level as Level,
+              limit: 200,
+            }),
+          ),
+        )
+      ).flat();
       const used = new Set(picked.map((entry) => entry.id));
       const candidates = pool.filter((entry) => !used.has(entry.id));
       if (candidates.length === 0) throw new Error("none");

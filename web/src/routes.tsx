@@ -18,7 +18,8 @@ const AdminLayout = lazy(() => import("./components/AdminLayout"));
 const Overview = lazy(() => import("./pages/admin/Overview"));
 const AdminTopics = lazy(() => import("./pages/admin/Topics"));
 const AdminUsers = lazy(() => import("./pages/admin/Users"));
-const AdminItems = lazy(() => import("./pages/admin/Items"));
+const AdminQuestions = lazy(() => import("./pages/admin/Questions"));
+const AdminConcepts = lazy(() => import("./pages/admin/Concepts"));
 const AdminDrafts = lazy(() => import("./pages/admin/Drafts"));
 const AdminSources = lazy(() => import("./pages/admin/Sources"));
 const AdminExams = lazy(() => import("./pages/admin/Exams"));
@@ -39,7 +40,8 @@ const adminRoutes: RouteObject[] = [
   { path: "/admin", element: page(<Overview />) },
   { path: "/admin/topics", element: page(<AdminTopics />) },
   { path: "/admin/users", element: page(<AdminUsers />) },
-  { path: "/admin/items", element: page(<AdminItems />) },
+  { path: "/admin/questions", element: page(<AdminQuestions />) },
+  { path: "/admin/concepts", element: page(<AdminConcepts />) },
   { path: "/admin/drafts", element: page(<AdminDrafts />) },
   { path: "/admin/sources", element: page(<AdminSources />) },
   { path: "/admin/exams", element: page(<AdminExams />) },

@@ -113,14 +113,21 @@ export default function Overview() {
         }
       />
       <ErrorNote error={overview.error} />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Nháp chờ duyệt" value={data?.drafts ?? 0} icon="check" href="/admin/drafts" loading={loading} />
         <StatCard label="Job đang chạy" value={data?.jobs_active ?? 0} icon="layers" href="/admin/sources" loading={loading} />
         <StatCard
-          label="Item đã xuất bản"
-          value={data?.published_items ?? 0}
+          label="Câu hỏi đã xuất bản"
+          value={data?.published_questions ?? 0}
           icon="file"
-          href="/admin/items?status=published"
+          href="/admin/questions?status=published"
+          loading={loading}
+        />
+        <StatCard
+          label="Khái niệm có câu"
+          value={data?.published_concepts ?? 0}
+          icon="book"
+          href="/admin/concepts"
           loading={loading}
         />
         <StatCard label="Tài khoản hoạt động" value={data?.users_active ?? 0} icon="users" href="/admin/users" loading={loading} />

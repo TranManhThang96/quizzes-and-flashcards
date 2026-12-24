@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { adminApi } from "../../api/endpoints";
+import { adminApi, qk } from "../../api/endpoints";
 import { ApiError, messageFor } from "../../api/errors";
 import type { Candidate, Job } from "../../api/types";
-import { itemTitle } from "../../lib/itemText";
+import { legacyFormat } from "../../lib/questionForm";
+import { questionTitle } from "../../lib/questionText";
 import { buildCommitItems, type CandidateDraft } from "../../lib/candidates";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -12,7 +13,7 @@ import { useToast } from "../ui/Toast";
 import { useConfirm } from "../ui/Confirm";
 import { EmptyState } from "./EmptyState";
 import { CandidateEditor } from "./CandidateEditor";
-import { ItemDrawer } from "./ItemDrawer";
+import { QuestionDrawer } from "./QuestionDrawer";
 
 function identicalMatches(error: unknown): boolean {
   if (!(error instanceof ApiError) || error.status !== 422) return false;
@@ -44,7 +45,7 @@ export function ReviewModal({
   const [activeId, setActiveId] = useState<number | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [drafts, setDrafts] = useState<Map<number, CandidateDraft>>(new Map());
-  const [viewItemId, setViewItemId] = useState<number | null>(null);
+  const [viewQuestionId, setViewQuestionId] = useState<number | null>(null);
   const initialized = useRef(false);
 
   const candidates = query.data ?? [];
@@ -85,8 +86,8 @@ export function ReviewModal({
         `Đã lưu ${result.saved} câu, bỏ ${result.skipped.length} câu trùng`,
         result.skipped.length > 0 ? "warn" : "ok",
       );
-      void client.invalidateQueries({ queryKey: ["admin", "items"] });
-      void client.invalidateQueries({ queryKey: ["admin", "drafts"] });
+      void client.invalidateQueries({ queryKey: qk.admin.questionsAll });
+      void client.invalidateQueries({ queryKey: qk.admin.conceptsAll });
       void client.invalidateQueries({ queryKey: ["admin", "jobs"] });
       void client.invalidateQueries({ queryKey: ["admin", "overview"] });
       onClose();
@@ -105,7 +106,7 @@ export function ReviewModal({
     if (!active) return;
     const ok = await confirm({
       title: `Bỏ bản nháp #${active.id}?`,
-      body: itemTitle(active),
+      body: questionTitle({ format: legacyFormat(active.kind, active.content), content: active.content }),
       confirmLabel: "Bỏ câu",
       tone: "danger",
     });
@@ -190,7 +191,9 @@ export function ReviewModal({
                       <Badge tone="warn">Giống {Math.round(similar.similarity * 100)}%</Badge>
                     ) : null}
                   </span>
-                  <span className="block truncate">{itemTitle(candidate)}</span>
+                  <span className="block truncate">
+                    {questionTitle({ format: legacyFormat(candidate.kind, candidate.content), content: candidate.content })}
+                  </span>
                 </button>
               </li>
             );
@@ -204,7 +207,7 @@ export function ReviewModal({
               candidate={active}
               draft={drafts.get(active.id)}
               onDraft={(draft) => rememberDraft(active.id, draft)}
-              onOpenItem={setViewItemId}
+              onOpenQuestion={setViewQuestionId}
               onDiscard={() => void discard()}
               onSaved={(next) => {
                 client.setQueryData(["admin", "candidates", jobId], (old: Candidate[] | undefined) =>
@@ -218,7 +221,11 @@ export function ReviewModal({
       {commit.error && !identicalMatches(commit.error) ? (
         <p role="alert" className="mt-2 text-[12px] text-danger">{messageFor(commit.error)}</p>
       ) : null}
-      <ItemDrawer itemId={viewItemId} onClose={() => setViewItemId(null)} onOpenItem={setViewItemId} />
+      <QuestionDrawer
+        questionId={viewQuestionId}
+        onClose={() => setViewQuestionId(null)}
+        onOpenQuestion={setViewQuestionId}
+      />
     </Modal>
   );
 }

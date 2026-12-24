@@ -41,11 +41,11 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   const submitted = attempt.submitted_at !== null;
 
   const save = useMutation({
-    mutationFn: (vars: { itemId: number; answer: string }) =>
-      userApi.saveAnswer(attempt.id, vars.itemId, vars.answer),
-    onMutate: ({ itemId }) => setSaveState((s) => ({ ...s, [itemId]: "saving" })),
-    onSuccess: (_data, { itemId }) => setSaveState((s) => ({ ...s, [itemId]: "saved" })),
-    onError: (_error, { itemId }) => setSaveState((s) => ({ ...s, [itemId]: "failed" })),
+    mutationFn: (vars: { questionId: number; answer: string }) =>
+      userApi.saveAnswer(attempt.id, vars.questionId, vars.answer),
+    onMutate: ({ questionId }) => setSaveState((s) => ({ ...s, [questionId]: "saving" })),
+    onSuccess: (_data, { questionId }) => setSaveState((s) => ({ ...s, [questionId]: "saved" })),
+    onError: (_error, { questionId }) => setSaveState((s) => ({ ...s, [questionId]: "failed" })),
   });
 
   const submit = useMutation({
@@ -79,8 +79,8 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   const items = attempt.items;
   const item = items[index];
   if (!item) return <ErrorNote error={new Error("empty exam")} />;
-  const chosen = local[item.item_id] ?? item.saved_answer ?? null;
-  const state = saveState[item.item_id];
+  const chosen = local[item.question_id] ?? item.saved_answer ?? null;
+  const state = saveState[item.question_id];
   const answered = answeredCount(items, local);
   const remaining = items.length - answered;
   const anyFailed = Object.values(saveState).includes("failed");
@@ -88,8 +88,8 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
   const percent = items.length === 0 ? 0 : (answered / items.length) * 100;
 
   const choose = (option: string) => {
-    setLocal((l) => ({ ...l, [item.item_id]: option }));
-    save.mutate({ itemId: item.item_id, answer: option });
+    setLocal((l) => ({ ...l, [item.question_id]: option }));
+    save.mutate({ questionId: item.question_id, answer: option });
   };
 
   return (
@@ -157,7 +157,7 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
             <button
               type="button"
               className="underline"
-              onClick={() => chosen && save.mutate({ itemId: item.item_id, answer: chosen })}
+              onClick={() => chosen && save.mutate({ questionId: item.question_id, answer: chosen })}
             >
               Lưu lại
             </button>
@@ -209,10 +209,10 @@ export function ExamRunner({ title, initial, onLeave }: Props) {
       >
         <div className="grid grid-cols-5 gap-2">
           {items.map((entry, i) => {
-            const done = (local[entry.item_id] ?? entry.saved_answer) != null;
+            const done = (local[entry.question_id] ?? entry.saved_answer) != null;
             return (
               <button
-                key={entry.item_id}
+                key={entry.question_id}
                 type="button"
                 aria-current={i === index ? "step" : undefined}
                 aria-label={`Câu ${i + 1}${done ? ", đã trả lời" : ", chưa trả lời"}`}
@@ -315,7 +315,7 @@ function ExamResult({
 
       <ol className="grid gap-2">
         {shown.map((item) => (
-          <li key={item.item_id}>
+          <li key={item.question_id}>
             <ResultItem item={item} />
           </li>
         ))}

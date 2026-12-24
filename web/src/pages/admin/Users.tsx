@@ -76,7 +76,9 @@ function EditUserDrawer({ user, onClose }: { user: AdminUser | null; onClose: ()
   const toast = useToast();
   const confirm = useConfirm();
   const [role, setRole] = useState<"user" | "admin">(user?.role === "admin" ? "admin" : "user");
-  const [limit, setLimit] = useState(String(user?.daily_new_limit ?? 10));
+  const [minutes, setMinutes] = useState(String(user?.daily_minutes ?? 15));
+  const [newConcepts, setNewConcepts] = useState(String(user?.daily_new_concepts ?? 5));
+  const [busy, setBusy] = useState(String(user?.busy_minutes ?? 5));
   const [password, setPassword] = useState("");
   const [active, setActive] = useState(user?.is_active ?? true);
 
@@ -89,19 +91,27 @@ function EditUserDrawer({ user, onClose }: { user: AdminUser | null; onClose: ()
     },
   });
 
-  const parsedLimit = parseCount(limit, 200);
+  const parsedMinutes = parseCount(minutes, 240);
+  const minutesValue = parsedMinutes !== null && parsedMinutes >= 1 ? parsedMinutes : null;
+  const parsedNewConcepts = parseCount(newConcepts, 50);
+  const parsedBusy = parseCount(busy, 60);
+  const busyValue = parsedBusy !== null && parsedBusy >= 1 ? parsedBusy : null;
   const dirty =
     user !== null &&
     (role !== user.role ||
-      parsedLimit !== user.daily_new_limit ||
+      minutesValue !== user.daily_minutes ||
+      parsedNewConcepts !== user.daily_new_concepts ||
+      busyValue !== user.busy_minutes ||
       password.length > 0 ||
       active !== user.is_active);
 
   const save = () => {
-    if (!user || parsedLimit === null) return;
+    if (!user || minutesValue === null || parsedNewConcepts === null || busyValue === null) return;
     patch.mutate({
       role,
-      daily_new_limit: parsedLimit,
+      daily_minutes: minutesValue,
+      daily_new_concepts: parsedNewConcepts,
+      busy_minutes: busyValue,
       ...(password ? { password } : {}),
       is_active: active,
     });
@@ -137,7 +147,12 @@ function EditUserDrawer({ user, onClose }: { user: AdminUser | null; onClose: ()
             <Button size="sm" variant="secondary" onClick={onClose}>
               Đóng
             </Button>
-            <Button size="sm" disabled={!dirty || parsedLimit === null} loading={patch.isPending} onClick={save}>
+            <Button
+              size="sm"
+              disabled={!dirty || minutesValue === null || parsedNewConcepts === null || busyValue === null}
+              loading={patch.isPending}
+              onClick={save}
+            >
               Lưu
             </Button>
           </div>
@@ -157,13 +172,33 @@ function EditUserDrawer({ user, onClose }: { user: AdminUser | null; onClose: ()
           </Select>
         </label>
         <label className="grid gap-1 text-[13px]">
-          <span className="font-medium">Thẻ mới mỗi ngày</span>
+          <span className="font-medium">Phút mỗi ngày</span>
           <Input
             inputMode="numeric"
-            value={limit}
-            invalid={parsedLimit === null}
-            onChange={(event) => setLimit(event.target.value)}
-            hint="Số nguyên 0-200"
+            value={minutes}
+            invalid={minutesValue === null}
+            onChange={(event) => setMinutes(event.target.value)}
+            hint="1–240"
+          />
+        </label>
+        <label className="grid gap-1 text-[13px]">
+          <span className="font-medium">Khái niệm mới mỗi ngày</span>
+          <Input
+            inputMode="numeric"
+            value={newConcepts}
+            invalid={parsedNewConcepts === null}
+            onChange={(event) => setNewConcepts(event.target.value)}
+            hint="0–50"
+          />
+        </label>
+        <label className="grid gap-1 text-[13px]">
+          <span className="font-medium">Ngày bận (phút)</span>
+          <Input
+            inputMode="numeric"
+            value={busy}
+            invalid={busyValue === null}
+            onChange={(event) => setBusy(event.target.value)}
+            hint="1–60"
           />
         </label>
         <label className="grid gap-1 text-[13px]">
@@ -206,12 +241,28 @@ export default function Users() {
       render: (user) => <Badge tone={user.is_active ? "ok" : "danger"}>{user.is_active ? "Hoạt động" : "Đã khoá"}</Badge>,
     },
     {
-      key: "limit",
-      header: "Thẻ mới/ngày",
-      width: "120px",
+      key: "minutes",
+      header: "Phút/ngày",
+      width: "100px",
       align: "right",
-      sortValue: (user) => user.daily_new_limit,
-      render: (user) => <span className="tabular-nums">{user.daily_new_limit}</span>,
+      sortValue: (user) => user.daily_minutes,
+      render: (user) => <span className="tabular-nums">{user.daily_minutes}</span>,
+    },
+    {
+      key: "newConcepts",
+      header: "Concept mới/ngày",
+      width: "140px",
+      align: "right",
+      sortValue: (user) => user.daily_new_concepts,
+      render: (user) => <span className="tabular-nums">{user.daily_new_concepts}</span>,
+    },
+    {
+      key: "busy",
+      header: "Ngày bận",
+      width: "100px",
+      align: "right",
+      sortValue: (user) => user.busy_minutes,
+      render: (user) => <span className="tabular-nums">{user.busy_minutes}</span>,
     },
     {
       key: "actions",
@@ -231,7 +282,7 @@ export default function Users() {
     <div className="grid gap-5">
       <PageHeader
         title="Tài khoản"
-        description="Quản lý vai trò, giới hạn thẻ mới và phiên đăng nhập."
+        description="Quản lý vai trò, giới hạn học mỗi ngày và phiên đăng nhập."
         action={
           <Button size="sm" icon={<span aria-hidden>+</span>} onClick={() => setCreating(true)}>
             Tạo tài khoản

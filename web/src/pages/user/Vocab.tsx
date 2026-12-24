@@ -112,7 +112,7 @@ export default function Vocab() {
           const word = typeof content.word === "string" ? content.word : "";
           return (
             <li
-              key={item.item_id}
+              key={item.question_id}
               className="rounded-card border border-line bg-surface p-4"
             >
               <div className="flex items-start justify-between gap-3">

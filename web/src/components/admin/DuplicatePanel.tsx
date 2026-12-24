@@ -10,7 +10,7 @@ export function DuplicatePanel({
 }: {
   matches: DuplicateMatch[];
   blocking?: boolean;
-  onOpen: (itemId: number) => void;
+  onOpen: (questionId: number) => void;
 }) {
   if (matches.length === 0) return null;
   return (
@@ -20,15 +20,15 @@ export function DuplicatePanel({
       </p>
       <ul className="grid gap-1">
         {matches.map((match) => (
-          <li key={`${match.item_id}-${match.source}`} className="flex items-center gap-2 text-[12px]">
+          <li key={`${match.question_id}-${match.source}`} className="flex items-center gap-2 text-[12px]">
             <Badge tone={match.blocking ? "danger" : "warn"}>
               {Math.round(match.similarity * 100)}%
             </Badge>
             <span className="min-w-0 flex-1 truncate" title={match.title}>
-              #{match.item_id} · {match.title}
+              #{match.question_id} · {match.title}
             </span>
             <Badge tone={statusBadge(match.status).tone}>{match.status}</Badge>
-            <Button size="sm" variant="ghost" onClick={() => onOpen(match.item_id)}>
+            <Button size="sm" variant="ghost" onClick={() => onOpen(match.question_id)}>
               Xem câu gốc
             </Button>
           </li>

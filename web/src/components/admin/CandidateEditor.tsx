@@ -1,16 +1,21 @@
 import { adminApi } from "../../api/endpoints";
-import type { AdminItem, Candidate } from "../../api/types";
+import type { AdminQuestion, Candidate } from "../../api/types";
 import type { CandidateDraft } from "../../lib/candidates";
 import type { Level } from "../../lib/levels";
-import { ItemEditor } from "./ItemEditor";
+import { defaultMastery, legacyFormat } from "../../lib/questionForm";
+import { QuestionEditor } from "./QuestionEditor";
 
-function asItem(candidate: Candidate, topicId: number): AdminItem {
+function asQuestion(candidate: Candidate, topicId: number): AdminQuestion {
   const now = new Date().toISOString();
+  const format = legacyFormat(candidate.kind, candidate.content);
   return {
     id: candidate.id,
     topic_id: topicId,
+    concept_id: 0,
+    concept_title: "",
+    format,
+    mastery_level: defaultMastery(format),
     level: candidate.level,
-    kind: candidate.kind,
     content: candidate.content,
     status: candidate.status,
     content_hash: candidate.content_hash,
@@ -28,7 +33,7 @@ export function CandidateEditor({
   onDiscard,
   draft,
   onDraft,
-  onOpenItem,
+  onOpenQuestion,
 }: {
   jobId: number;
   topicId: number;
@@ -37,24 +42,32 @@ export function CandidateEditor({
   onDiscard: () => void;
   draft?: CandidateDraft;
   onDraft?: (draft: CandidateDraft) => void;
-  onOpenItem?: (itemId: number) => void;
+  onOpenQuestion?: (questionId: number) => void;
 }) {
+  let saved: Candidate | null = null;
   return (
-    <ItemEditor
+    <QuestionEditor
       key={candidate.id}
-      item={asItem(candidate, topicId)}
-      excludeItemId={null}
+      question={asQuestion(candidate, topicId)}
+      candidateMode
+      excludeQuestionId={null}
       savedMessage="Đã lưu bản nháp"
       onDiscard={onDiscard}
-      onOpenItem={onOpenItem}
+      onOpenQuestion={onOpenQuestion}
       initialLevel={draft?.level as Level | undefined}
       initialContent={draft?.content}
       onDraft={onDraft ? (level, content) => onDraft({ level, content }) : undefined}
       saveOverride={async ({ level, content }) => {
-        const next = await adminApi.patchCandidate(jobId, candidate.id, { level, content });
-        return next as unknown as AdminItem;
+        const stored = candidate.kind === "question"
+          ? { ...content, type: legacyFormat(candidate.kind, content) }
+          : content;
+        const next = await adminApi.patchCandidate(jobId, candidate.id, { level, content: stored });
+        saved = next;
+        return asQuestion(next, topicId);
       }}
-      onSaved={(next) => onSaved(next as unknown as Candidate)}
+      onSaved={() => {
+        if (saved) onSaved(saved);
+      }}
     />
   );
 }

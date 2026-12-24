@@ -111,7 +111,7 @@ export default function Study() {
             active={topicId === topic.id}
             onClick={() => setFilter("topic_id", String(topic.id))}
           >
-            {topic.name} ({topic.published_items})
+            {topic.name} ({topic.published_questions})
           </Chip>
         ))}
       </div>

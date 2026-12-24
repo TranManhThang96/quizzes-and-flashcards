@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { adminApi, qk } from "../../api/endpoints";
 import type { AdminExamSummary } from "../../api/types";
-import { itemTitle } from "../../lib/itemText";
+import { questionTitle } from "../../lib/questionText";
 import { statusBadge } from "../../lib/status";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -34,8 +34,8 @@ function ExamDetailDrawer({ exam, onClose }: { exam: AdminExamSummary | null; on
                 <Badge tone="muted">{item.level}</Badge>
                 <span className="font-mono">#{item.id}</span>
               </span>
-              <p className="truncate" title={itemTitle(item)}>
-                {itemTitle(item)}
+              <p className="truncate" title={questionTitle(item)}>
+                {questionTitle(item)}
               </p>
             </li>
           ))}

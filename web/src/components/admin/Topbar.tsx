@@ -7,7 +7,7 @@ import { Badge } from "../ui/badge";
 import { CommandPalette } from "./CommandPalette";
 import { PATH_LABELS } from "./nav";
 
-/** Longest configured prefix wins, so /admin/items/12 reads "Items". */
+/** Longest configured prefix wins, so /admin/questions/12 reads "Câu hỏi". */
 function breadcrumb(pathname: string): string {
   const candidates = Object.keys(PATH_LABELS)
     .filter((path) => pathname === path || pathname.startsWith(`${path}/`))
