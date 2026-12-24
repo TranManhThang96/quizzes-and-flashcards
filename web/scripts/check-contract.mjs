@@ -37,6 +37,7 @@ const REQUIRED = {
   "/api/review/wrong": ["get"],
   "/api/stats": ["get"],
   "/api/stats/series": ["get"],
+  "/api/insights/knowledge": ["get"],
   "/api/vocab": ["get"],
   "/api/attempts": ["get"],
   "/api/attempts/{attempt_id}": ["get"],

@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings
+from app.content import item_title
 from app.models import Item, Topic
 
 Source = Literal["exact", "embedding", "trigram"]
@@ -30,14 +31,6 @@ class Match:
         return asdict(self)
 
 
-def _title(kind: str, content: dict[str, Any]) -> str:
-    if kind == "question":
-        return str(content.get("prompt", ""))
-    if kind == "vocab":
-        return f"{content.get('word', '')} ({content.get('part_of_speech', '')})"
-    return str(content.get("front", ""))
-
-
 def _exact_match(row: Any, *, topic_id: int) -> Match:
     same_topic = row.topic_id == topic_id
     return Match(
@@ -46,7 +39,7 @@ def _exact_match(row: Any, *, topic_id: int) -> Match:
         topic_name=row.topic_name,
         level=row.level,
         kind=row.kind,
-        title=_title(row.kind, row.content),
+        title=item_title(row.kind, row.content),
         status=row.status,
         similarity=1.0,
         source="exact",
@@ -69,7 +62,7 @@ def _row_to_match(
         topic_name=row.topic_name,
         level=row.level,
         kind=row.kind,
-        title=_title(row.kind, row.content),
+        title=item_title(row.kind, row.content),
         status=row.status,
         similarity=round(similarity, 4),
         source=source,

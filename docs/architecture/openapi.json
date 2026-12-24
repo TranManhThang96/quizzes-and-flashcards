@@ -210,6 +210,50 @@
         "title": "AttemptSummary",
         "type": "object"
       },
+      "BlindSpotOut": {
+        "properties": {
+          "avg_confidence": {
+            "title": "Avg Confidence",
+            "type": "number"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          },
+          "topic_name": {
+            "title": "Topic Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "topic_id",
+          "topic_name",
+          "title",
+          "count",
+          "last_at",
+          "avg_confidence"
+        ],
+        "title": "BlindSpotOut",
+        "type": "object"
+      },
       "Body_add_pdf_source_api_admin_sources_pdf_post": {
         "properties": {
           "file": {
@@ -969,6 +1013,35 @@
         "title": "JobParams",
         "type": "object"
       },
+      "KnowledgeOut": {
+        "properties": {
+          "blind_spots": {
+            "items": {
+              "$ref": "#/components/schemas/BlindSpotOut"
+            },
+            "title": "Blind Spots",
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicInsightOut"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "window_days": {
+            "title": "Window Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_days",
+          "topics",
+          "blind_spots"
+        ],
+        "title": "KnowledgeOut",
+        "type": "object"
+      },
       "LevelCount": {
         "properties": {
           "count": {
@@ -1604,6 +1677,65 @@
           "name"
         ],
         "title": "TopicIn",
+        "type": "object"
+      },
+      "TopicInsightOut": {
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "assessment": {
+            "enum": [
+              "Tương đối vững",
+              "Thiếu tự tin",
+              "Có dấu hiệu hiểu sai",
+              "Cần củng cố",
+              "Đang học"
+            ],
+            "title": "Assessment",
+            "type": "string"
+          },
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "confidence_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Index"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          },
+          "topic_name": {
+            "title": "Topic Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "topic_name",
+          "attempts",
+          "accuracy",
+          "confidence_index",
+          "assessment"
+        ],
+        "title": "TopicInsightOut",
         "type": "object"
       },
       "TopicOut": {
@@ -4149,6 +4281,27 @@
         "summary": "Health",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/api/insights/knowledge": {
+      "get": {
+        "operationId": "get_knowledge_api_insights_knowledge_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Knowledge",
+        "tags": [
+          "insights"
         ]
       }
     },

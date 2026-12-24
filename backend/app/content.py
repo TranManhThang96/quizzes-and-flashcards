@@ -68,3 +68,12 @@ def content_key(kind: str, content: Content) -> str:
 
 def content_hash(kind: str, content: Content) -> str:
     return hashlib.sha256(f"{kind}\n{content_key(kind, content)}".encode()).hexdigest()
+
+
+def item_title(kind: str, content: dict[str, Any]) -> str:
+    """One line that names an item in lists (duplicates, blind spots)."""
+    if kind == "question":
+        return str(content.get("prompt", ""))
+    if kind == "vocab":
+        return f"{content.get('word', '')} ({content.get('part_of_speech', '')})"
+    return str(content.get("front", ""))
