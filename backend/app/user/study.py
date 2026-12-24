@@ -12,7 +12,7 @@ from app.content import Level
 from app.db import get_db
 from app.models import Item, User
 from app.reviews import QueueCard, apply_review, build_queue, stats, wrong_cards
-from app.srs import Grade
+from app.srs import Confidence, Grade
 
 router = APIRouter(prefix="/api", tags=["study"])
 
@@ -21,6 +21,7 @@ class AnswerIn(BaseModel):
     item_id: int
     grade: Grade
     source: Literal["study", "wrong_queue"] = "study"
+    confidence: Confidence
 
 
 class ReviewStateOut(BaseModel):
@@ -57,6 +58,7 @@ async def answer(
         grade=body.grade,
         context=body.source,
         now=utcnow(),
+        confidence=body.confidence,
     )
     await db.commit()
     return ReviewStateOut.model_validate(row)

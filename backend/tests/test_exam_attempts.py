@@ -248,3 +248,23 @@ async def test_only_published_exams_are_visible(client, make_user, make_topic):
 
     assert (await client.get("/api/exams")).json() == []
     assert (await client.get(f"/api/exams/{exam_id}")).status_code == 404
+
+
+async def test_exam_submit_logs_have_no_confidence(client, app, make_user, make_topic):
+    # Exams do not ask for confidence yet: submit must not 422, and the logs
+    # must stay NULL so they never count towards a topic's confidence.
+    exam_id, _ = await _published_exam(client, make_user, make_topic)
+    attempt = (await client.post(f"/api/exams/{exam_id}/attempts")).json()
+    first = attempt["items"][0]
+    await client.put(
+        f"/api/attempts/{attempt['id']}/answers/{first['item_id']}",
+        json={"answer": "4"},
+    )
+
+    submitted = await client.post(f"/api/attempts/{attempt['id']}/submit")
+
+    assert submitted.status_code == 200
+    async with app.state.sessionmaker() as s:
+        logs = list((await s.execute(select(ReviewLog))).scalars())
+    assert len(logs) == 3
+    assert all(log.context == "exam" and log.confidence is None for log in logs)

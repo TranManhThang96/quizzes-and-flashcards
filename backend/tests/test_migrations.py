@@ -123,3 +123,54 @@ def test_fsrs_migration_replays_review_logs():
         0,
     )
     assert not {"interval_days", "ease"} & columns
+
+
+def test_confidence_migration_keeps_old_logs_with_null():
+    from datetime import UTC, datetime
+
+    import psycopg
+    import pytest
+
+    from tests.conftest import _libpq_url
+
+    config = Config(str(BACKEND_DIR / "alembic.ini"))
+    command.downgrade(config, "0009")
+    try:
+        with psycopg.connect(_libpq_url(), autocommit=True) as conn:
+            user_id = conn.execute(
+                "insert into users (username, password_hash) "
+                "values ('alice', 'x') returning id"
+            ).fetchone()[0]
+            topic_id = conn.execute(
+                "insert into topics (name, slug) values ('T', 't') returning id"
+            ).fetchone()[0]
+            item_id = conn.execute(
+                "insert into items (topic_id, level, kind, content, status, "
+                "content_hash) values (%s, 'easy', 'flashcard', "
+                '\'{"front": "a", "back": "b"}\', \'published\', \'h1\') '
+                "returning id",
+                (topic_id,),
+            ).fetchone()[0]
+            conn.execute(
+                "insert into review_logs (user_id, item_id, grade, correct, "
+                "context, at) values (%s, %s, 'good', true, 'study', %s)",
+                (user_id, item_id, datetime(2026, 12, 1, tzinfo=UTC)),
+            )
+
+        command.upgrade(config, "head")
+
+        with psycopg.connect(_libpq_url(), autocommit=True) as conn:
+            old = conn.execute("select confidence from review_logs").fetchall()
+            insert = (
+                "insert into review_logs (user_id, item_id, grade, correct, "
+                "context, at, confidence) values (%s, %s, 'good', true, 'study', "
+                "now(), %s)"
+            )
+            conn.execute(insert, (user_id, item_id, 4))
+            for bad in (0, 5):
+                with pytest.raises(psycopg.errors.CheckViolation):
+                    conn.execute(insert, (user_id, item_id, bad))
+    finally:
+        command.upgrade(config, "head")
+
+    assert old == [(None,)]

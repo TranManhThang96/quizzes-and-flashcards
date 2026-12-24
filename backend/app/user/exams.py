@@ -377,6 +377,7 @@ async def submit_attempt(
             grade="good" if correct else "again",
             context="exam",
             now=now,
+            confidence=None,
         )
     attempt.submitted_at = now
     attempt.score = int(100 * correct_count / len(items) + 0.5) if items else 0

@@ -38,7 +38,8 @@ async def test_queue_returns_new_cards_up_to_the_daily_limit(
 
     for card in cards:
         await client.post(
-            "/api/review/answer", json={"item_id": card["item_id"], "grade": "good"}
+            "/api/review/answer",
+            json={"item_id": card["item_id"], "grade": "good", "confidence": 3},
         )
 
     # Both introductions count against today's quota even though they are due

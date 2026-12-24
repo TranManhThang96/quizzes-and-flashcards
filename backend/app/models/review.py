@@ -49,6 +49,7 @@ class ReviewLog(Base):
     __table_args__ = (
         CheckConstraint("grade in ('again', 'hard', 'good', 'easy')", name="grade"),
         CheckConstraint("context in ('study', 'exam', 'wrong_queue')", name="context"),
+        CheckConstraint("confidence between 1 and 4", name="confidence"),
         Index("ix_review_logs_user_at", "user_id", "at"),
         Index("ix_review_logs_item_at", "item_id", "at"),
     )
@@ -59,4 +60,7 @@ class ReviewLog(Base):
     grade: Mapped[str] = mapped_column(String(8))
     correct: Mapped[bool] = mapped_column(Boolean)
     context: Mapped[str] = mapped_column(String(16))
+    # 1 Không biết, 2 Đoán, 3 Khá chắc chắn, 4 Hoàn toàn chắc chắn. NULL for
+    # logs written before confidence existed and for exam submissions.
+    confidence: Mapped[int | None] = mapped_column(SmallInteger)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

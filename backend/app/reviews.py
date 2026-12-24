@@ -18,6 +18,7 @@ async def apply_review(
     grade: Grade,
     context: str,
     now: datetime,
+    confidence: int | None,
 ) -> ReviewState:
     """Update one review state and append the log. The caller commits."""
     # Two answers for the same card (a double tap, or the exam and study
@@ -65,6 +66,7 @@ async def apply_review(
             grade=grade,
             correct=grade != "again",
             context=context,
+            confidence=confidence,
             at=now,
         )
     )

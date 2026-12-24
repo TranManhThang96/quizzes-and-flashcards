@@ -1,25 +1,33 @@
 import asyncio
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import select
 
 from app.auth.deps import utcnow
 from app.models import ReviewLog, ReviewState
 
 
-async def test_answering_creates_a_state_and_a_log(
-    client, app, make_user, make_topic, make_item
-):
+def _body(item_id: int, grade: str, **extra):
+    return {"item_id": item_id, "grade": grade, "confidence": 3, **extra}
+
+
+async def _login(client, make_user):
     user = await make_user("alice", "correct-horse")
-    topic = await make_topic("Toán")
-    item = await make_item(topic.id, status="published")
     await client.post(
         "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
     )
+    return user
 
-    resp = await client.post(
-        "/api/review/answer", json={"item_id": item.id, "grade": "good"}
-    )
+
+async def test_answering_creates_a_state_and_a_log(
+    client, app, make_user, make_topic, make_item
+):
+    user = await _login(client, make_user)
+    topic = await make_topic("Toán")
+    item = await make_item(topic.id, status="published")
+
+    resp = await client.post("/api/review/answer", json=_body(item.id, "good"))
 
     assert resp.status_code == 200
     body = resp.json()
@@ -34,20 +42,53 @@ async def test_answering_creates_a_state_and_a_log(
     assert logs[0].context == "study"
 
 
+async def test_confidence_is_stored_with_the_log(
+    client, app, make_user, make_topic, make_item
+):
+    await _login(client, make_user)
+    topic = await make_topic("Toán")
+    item = await make_item(topic.id, status="published")
+
+    resp = await client.post(
+        "/api/review/answer", json=_body(item.id, "again", confidence=4)
+    )
+
+    assert resp.status_code == 200
+    async with app.state.sessionmaker() as s:
+        log = (await s.execute(select(ReviewLog))).scalar_one()
+    assert log.confidence == 4 and log.correct is False
+
+
+@pytest.mark.parametrize("confidence", [None, 0, 5, "3", "high"])
+async def test_answering_without_a_valid_confidence_is_rejected(
+    client, app, make_user, make_topic, make_item, confidence
+):
+    # A tab still running the pre-deploy JS posts without confidence; storing
+    # NULL silently would skew every topic's accuracy. Reject it instead.
+    await _login(client, make_user)
+    topic = await make_topic("Toán")
+    item = await make_item(topic.id, status="published")
+    body = {"item_id": item.id, "grade": "good"}
+    if confidence is not None:
+        body["confidence"] = confidence
+
+    resp = await client.post("/api/review/answer", json=body)
+
+    assert resp.status_code == 422
+    async with app.state.sessionmaker() as s:
+        assert (await s.execute(select(ReviewLog))).first() is None
+        assert (await s.execute(select(ReviewState))).first() is None
+
+
 async def test_grades_accumulate_across_answers(
     client, make_user, make_topic, make_item
 ):
-    await make_user("alice", "correct-horse")
+    await _login(client, make_user)
     topic = await make_topic("Toán")
     item = await make_item(topic.id, status="published")
-    await client.post(
-        "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
-    )
 
     for grade in ("good", "good", "hard"):
-        resp = await client.post(
-            "/api/review/answer", json={"item_id": item.id, "grade": grade}
-        )
+        resp = await client.post("/api/review/answer", json=_body(item.id, grade))
         assert resp.status_code == 200
 
     body = resp.json()
@@ -59,65 +100,51 @@ async def test_grades_accumulate_across_answers(
 async def test_a_question_only_takes_good_or_again(
     client, make_user, make_topic, make_item
 ):
-    await make_user("alice", "correct-horse")
+    await _login(client, make_user)
     topic = await make_topic("Toán")
     item = await make_item(topic.id, kind="question", status="published")
-    await client.post(
-        "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
-    )
 
     for grade in ("hard", "easy"):
-        resp = await client.post(
-            "/api/review/answer", json={"item_id": item.id, "grade": grade}
-        )
+        resp = await client.post("/api/review/answer", json=_body(item.id, grade))
         assert resp.status_code == 422
 
     assert (
-        await client.post(
-            "/api/review/answer", json={"item_id": item.id, "grade": "again"}
-        )
+        await client.post("/api/review/answer", json=_body(item.id, "again"))
     ).status_code == 200
 
 
 async def test_draft_and_archived_items_are_not_reviewable(
     client, make_user, make_topic, make_item
 ):
-    await make_user("alice", "correct-horse")
+    await _login(client, make_user)
     topic = await make_topic("Toán")
     draft = await make_item(topic.id)
     archived = await make_item(topic.id, kind="vocab", status="archived")
-    await client.post(
-        "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
-    )
 
     for item in (draft, archived):
-        resp = await client.post(
-            "/api/review/answer", json={"item_id": item.id, "grade": "good"}
-        )
+        resp = await client.post("/api/review/answer", json=_body(item.id, "good"))
         assert resp.status_code == 404
     assert (
-        await client.post("/api/review/answer", json={"item_id": 9999, "grade": "good"})
+        await client.post("/api/review/answer", json=_body(9999, "good"))
     ).status_code == 404
 
 
 async def test_the_wrong_queue_source_is_recorded(
     client, app, make_user, make_topic, make_item
 ):
-    await make_user("alice", "correct-horse")
+    await _login(client, make_user)
     topic = await make_topic("Toán")
     item = await make_item(topic.id, status="published")
-    await client.post(
-        "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
-    )
 
     await client.post(
         "/api/review/answer",
-        json={"item_id": item.id, "grade": "again", "source": "wrong_queue"},
+        json=_body(item.id, "again", source="wrong_queue", confidence=2),
     )
 
     async with app.state.sessionmaker() as s:
         log = (await s.execute(select(ReviewLog))).scalar_one()
     assert log.context == "wrong_queue" and log.correct is False
+    assert log.confidence == 2
     assert log.at >= utcnow() - timedelta(minutes=1)
 
 
@@ -125,9 +152,7 @@ async def test_answering_requires_login(client, make_topic, make_item):
     topic = await make_topic("Toán")
     item = await make_item(topic.id, status="published")
 
-    resp = await client.post(
-        "/api/review/answer", json={"item_id": item.id, "grade": "good"}
-    )
+    resp = await client.post("/api/review/answer", json=_body(item.id, "good"))
 
     assert resp.status_code == 401
 
@@ -135,18 +160,13 @@ async def test_answering_requires_login(client, make_topic, make_item):
 async def test_simultaneous_answers_for_a_new_item_all_succeed(
     client, app, make_user, make_topic, make_item
 ):
-    await make_user("alice", "correct-horse")
+    await _login(client, make_user)
     topic = await make_topic("Toán")
     item = await make_item(topic.id, status="published")
-    await client.post(
-        "/api/auth/login", json={"username": "alice", "password": "correct-horse"}
-    )
 
     responses = await asyncio.gather(
         *(
-            client.post(
-                "/api/review/answer", json={"item_id": item.id, "grade": "good"}
-            )
+            client.post("/api/review/answer", json=_body(item.id, "good"))
             for _ in range(4)
         )
     )

@@ -5,6 +5,7 @@ from typing import Literal
 from fsrs import Card, Rating, Scheduler, State
 
 Grade = Literal["again", "hard", "good", "easy"]
+Confidence = Literal[1, 2, 3, 4]
 
 _RATING: dict[Grade, Rating] = {
     "again": Rating.Again,

@@ -1486,6 +1486,11 @@ export interface components {
         /** AnswerIn */
         app__user__study__AnswerIn: {
             /**
+             * Confidence
+             * @enum {integer}
+             */
+            confidence: 1 | 2 | 3 | 4;
+            /**
              * Grade
              * @enum {string}
              */
