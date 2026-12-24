@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Overview */
+        get: operations["overview_api_admin_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/questions": {
         parameters: {
             query?: never;
@@ -792,6 +809,15 @@ export interface components {
             /** Score */
             score: number;
         };
+        /** DayPoint */
+        DayPoint: {
+            /** Correct */
+            correct: number;
+            /** Date */
+            date: string;
+            /** Reviews */
+            reviews: number;
+        };
         /** DuplicateIn */
         DuplicateIn: {
             /** Content */
@@ -864,6 +890,45 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** JobOut */
+        JobOut: {
+            /** Attempts */
+            attempts: number;
+            /**
+             * Candidate Count
+             * @default 0
+             */
+            candidate_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Error */
+            error: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Heartbeat At */
+            heartbeat_at: string | null;
+            /** Id */
+            id: number;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+            /** Result */
+            result: {
+                [key: string]: unknown;
+            } | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Source Id */
+            source_id: number;
+            /** Status */
+            status: string;
+            /** Topic Id */
+            topic_id: number;
+        };
         /** LineOut */
         LineOut: {
             /** Available */
@@ -899,6 +964,23 @@ export interface components {
             moved: number;
             /** Removed */
             removed: number;
+        };
+        /** OverviewOut */
+        OverviewOut: {
+            /** Drafts */
+            drafts: number;
+            /** Jobs Active */
+            jobs_active: number;
+            /** Published Concepts */
+            published_concepts: number;
+            /** Published Questions */
+            published_questions: number;
+            /** Recent Jobs */
+            recent_jobs: components["schemas"]["JobOut"][];
+            /** Reviews 7D */
+            reviews_7d: components["schemas"]["DayPoint"][];
+            /** Users Active */
+            users_active: number;
         };
         /** PreviewOut */
         PreviewOut: {
@@ -1130,13 +1212,17 @@ export interface components {
         };
         /** UserAdminOut */
         UserAdminOut: {
+            /** Busy Minutes */
+            busy_minutes: number;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
-            /** Daily New Limit */
-            daily_new_limit: number;
+            /** Daily Minutes */
+            daily_minutes: number;
+            /** Daily New Concepts */
+            daily_new_concepts: number;
             /** Id */
             id: number;
             /** Is Active */
@@ -1170,8 +1256,12 @@ export interface components {
         };
         /** UserPatch */
         UserPatch: {
-            /** Daily New Limit */
-            daily_new_limit?: number | null;
+            /** Busy Minutes */
+            busy_minutes?: number | null;
+            /** Daily Minutes */
+            daily_minutes?: number | null;
+            /** Daily New Concepts */
+            daily_new_concepts?: number | null;
             /** Is Active */
             is_active?: boolean | null;
             /** Password */
@@ -1742,6 +1832,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overview_api_admin_overview_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewOut"];
                 };
             };
         };

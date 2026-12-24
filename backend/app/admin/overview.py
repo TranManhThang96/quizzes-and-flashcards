@@ -10,11 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.jobs import JobOut
 from app.auth.deps import require_admin
-from app.clock import utcnow
+from app.clock import day_start, utcnow
 from app.config import Settings
 from app.db import get_db
-from app.models import GenerationJob, Item, ReviewLog, User
-from app.reviews import day_start
+from app.models import Attempt, GenerationJob, Question, User
 
 router = APIRouter(
     prefix="/api/admin/overview", tags=["admin"], dependencies=[Depends(require_admin)]
@@ -30,7 +29,8 @@ class DayPoint(BaseModel):
 class OverviewOut(BaseModel):
     drafts: int
     jobs_active: int
-    published_items: int
+    published_questions: int
+    published_concepts: int
     users_active: int
     reviews_7d: list[DayPoint]
     recent_jobs: list[JobOut]
@@ -44,10 +44,15 @@ async def overview(request: Request, db: AsyncSession = Depends(get_db)) -> Over
     start = day_start(now, tz) - timedelta(days=6)
 
     drafts = await db.scalar(
-        select(func.count()).select_from(Item).where(Item.status == "draft")
+        select(func.count()).select_from(Question).where(Question.status == "draft")
     )
     published = await db.scalar(
-        select(func.count()).select_from(Item).where(Item.status == "published")
+        select(func.count()).select_from(Question).where(Question.status == "published")
+    )
+    concepts = await db.scalar(
+        select(func.count(func.distinct(Question.concept_id))).where(
+            Question.status == "published"
+        )
     )
     active_jobs = await db.scalar(
         select(func.count())
@@ -59,15 +64,15 @@ async def overview(request: Request, db: AsyncSession = Depends(get_db)) -> Over
     )
 
     day = func.date_trunc(
-        "day", func.timezone(settings.app_timezone, ReviewLog.at)
+        "day", func.timezone(settings.app_timezone, Attempt.at)
     ).label("day")
     rows = await db.execute(
         select(
             day,
             func.count().label("reviews"),
-            func.count().filter(ReviewLog.correct.is_(True)).label("correct"),
+            func.count().filter(Attempt.correct.is_(True)).label("correct"),
         )
-        .where(ReviewLog.at >= start)
+        .where(Attempt.at >= start, Attempt.grade.is_not(None))
         .group_by("day")
         .order_by("day")
     )
@@ -88,7 +93,8 @@ async def overview(request: Request, db: AsyncSession = Depends(get_db)) -> Over
     return OverviewOut(
         drafts=drafts or 0,
         jobs_active=active_jobs or 0,
-        published_items=published or 0,
+        published_questions=published or 0,
+        published_concepts=concepts or 0,
         users_active=active_users or 0,
         reviews_7d=days,
         recent_jobs=[JobOut.model_validate(job) for job in jobs],

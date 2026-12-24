@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.concepts import router as admin_concepts_router
 from app.admin.exams import router as admin_exams_router
+from app.admin.overview import router as admin_overview_router
 from app.admin.questions import router as admin_questions_router
 from app.admin.sources import router as admin_sources_router
 from app.admin.topics import router as admin_topics_router
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_concepts_router)
     app.include_router(admin_questions_router)
     app.include_router(admin_exams_router)
+    app.include_router(admin_overview_router)
     app.include_router(user_exams_router)
     app.include_router(user_study_router)
     return app

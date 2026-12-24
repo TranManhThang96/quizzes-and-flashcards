@@ -31,7 +31,18 @@ async def test_admin_creates_a_user_who_can_then_log_in(
     )
 
     assert resp.status_code == 201
-    assert resp.json()["role"] == "user" and resp.json()["daily_new_limit"] == 10
+    body = resp.json()
+    assert body["role"] == "user"
+    assert (
+        body["daily_minutes"],
+        body["daily_new_concepts"],
+        body["busy_minutes"],
+    ) == (
+        15,
+        5,
+        5,
+    )
+    assert "daily_new_limit" not in body
     assert "password" not in resp.text
     assert (await login(other_client, "bob", "long-enough")).status_code == 200
 
@@ -127,14 +138,29 @@ async def test_patch_validates_target_and_limits(client, make_user):
     target = await make_user("alice", "correct-horse")
 
     assert (await client.patch("/api/admin/users/999", json={})).status_code == 404
-    over = await client.patch(
-        f"/api/admin/users/{target.id}", json={"daily_new_limit": 201}
-    )
-    assert over.status_code == 422
+    for payload in (
+        {"daily_minutes": 0},
+        {"daily_minutes": 241},
+        {"daily_new_concepts": 51},
+        {"daily_new_concepts": -1},
+        {"busy_minutes": 0},
+        {"busy_minutes": 61},
+    ):
+        assert (
+            await client.patch(f"/api/admin/users/{target.id}", json=payload)
+        ).status_code == 422, payload
     ok = await client.patch(
-        f"/api/admin/users/{target.id}", json={"daily_new_limit": 0}
+        f"/api/admin/users/{target.id}",
+        json={"daily_minutes": 30, "daily_new_concepts": 0, "busy_minutes": 5},
     )
-    assert ok.status_code == 200 and ok.json()["daily_new_limit"] == 0
+    assert ok.status_code == 200
+    body = ok.json()
+    assert (
+        body["daily_minutes"],
+        body["daily_new_concepts"],
+        body["busy_minutes"],
+    ) == (30, 0, 5)
+    assert "daily_new_limit" not in body
 
 
 async def test_two_requests_for_the_same_new_name_give_one_201_and_one_409(

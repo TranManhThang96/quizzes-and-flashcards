@@ -405,6 +405,29 @@
         "title": "CriterionOut",
         "type": "object"
       },
+      "DayPoint": {
+        "properties": {
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "reviews": {
+            "title": "Reviews",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "reviews",
+          "correct"
+        ],
+        "title": "DayPoint",
+        "type": "object"
+      },
       "DuplicateIn": {
         "properties": {
           "content": {
@@ -627,6 +650,120 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "JobOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "candidate_count": {
+            "default": 0,
+            "title": "Candidate Count",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "heartbeat_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heartbeat At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "params": {
+            "additionalProperties": true,
+            "title": "Params",
+            "type": "object"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "source_id",
+          "topic_id",
+          "params",
+          "status",
+          "attempts",
+          "result",
+          "error",
+          "heartbeat_at",
+          "created_at",
+          "finished_at",
+          "reviewed_at"
+        ],
+        "title": "JobOut",
+        "type": "object"
+      },
       "LineOut": {
         "properties": {
           "available": {
@@ -727,6 +864,55 @@
           "removed"
         ],
         "title": "MergeOut",
+        "type": "object"
+      },
+      "OverviewOut": {
+        "properties": {
+          "drafts": {
+            "title": "Drafts",
+            "type": "integer"
+          },
+          "jobs_active": {
+            "title": "Jobs Active",
+            "type": "integer"
+          },
+          "published_concepts": {
+            "title": "Published Concepts",
+            "type": "integer"
+          },
+          "published_questions": {
+            "title": "Published Questions",
+            "type": "integer"
+          },
+          "recent_jobs": {
+            "items": {
+              "$ref": "#/components/schemas/JobOut"
+            },
+            "title": "Recent Jobs",
+            "type": "array"
+          },
+          "reviews_7d": {
+            "items": {
+              "$ref": "#/components/schemas/DayPoint"
+            },
+            "title": "Reviews 7D",
+            "type": "array"
+          },
+          "users_active": {
+            "title": "Users Active",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "drafts",
+          "jobs_active",
+          "published_questions",
+          "published_concepts",
+          "users_active",
+          "reviews_7d",
+          "recent_jobs"
+        ],
+        "title": "OverviewOut",
         "type": "object"
       },
       "PreviewOut": {
@@ -1370,13 +1556,21 @@
       },
       "UserAdminOut": {
         "properties": {
+          "busy_minutes": {
+            "title": "Busy Minutes",
+            "type": "integer"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
           },
-          "daily_new_limit": {
-            "title": "Daily New Limit",
+          "daily_minutes": {
+            "title": "Daily Minutes",
+            "type": "integer"
+          },
+          "daily_new_concepts": {
+            "title": "Daily New Concepts",
             "type": "integer"
           },
           "id": {
@@ -1401,7 +1595,9 @@
           "username",
           "role",
           "is_active",
-          "daily_new_limit",
+          "daily_minutes",
+          "daily_new_concepts",
+          "busy_minutes",
           "created_at"
         ],
         "title": "UserAdminOut",
@@ -1462,10 +1658,36 @@
       },
       "UserPatch": {
         "properties": {
-          "daily_new_limit": {
+          "busy_minutes": {
             "anyOf": [
               {
-                "maximum": 200.0,
+                "maximum": 60.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Busy Minutes"
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "maximum": 240.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
+          },
+          "daily_new_concepts": {
+            "anyOf": [
+              {
+                "maximum": 50.0,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -1473,7 +1695,7 @@
                 "type": "null"
               }
             ],
-            "title": "Daily New Limit"
+            "title": "Daily New Concepts"
           },
           "is_active": {
             "anyOf": [
@@ -2545,6 +2767,27 @@
           }
         },
         "summary": "Publish Exam",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/overview": {
+      "get": {
+        "operationId": "overview_api_admin_overview_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Overview",
         "tags": [
           "admin"
         ]

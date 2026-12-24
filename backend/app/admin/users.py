@@ -43,7 +43,9 @@ class UserPatch(BaseModel):
     password: str | None = Field(
         default=None, min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH
     )
-    daily_new_limit: int | None = Field(default=None, ge=0, le=200)
+    daily_minutes: int | None = Field(default=None, ge=1, le=240)
+    daily_new_concepts: int | None = Field(default=None, ge=0, le=50)
+    busy_minutes: int | None = Field(default=None, ge=1, le=60)
 
 
 class UserAdminOut(BaseModel):
@@ -53,7 +55,9 @@ class UserAdminOut(BaseModel):
     username: str
     role: str
     is_active: bool
-    daily_new_limit: int
+    daily_minutes: int
+    daily_new_concepts: int
+    busy_minutes: int
     created_at: datetime
 
 
@@ -98,8 +102,12 @@ async def patch_user(
     if body.password is not None:
         user.password_hash = await asyncio.to_thread(hash_password, body.password)
         revoke_sessions = True
-    if body.daily_new_limit is not None:
-        user.daily_new_limit = body.daily_new_limit
+    if body.daily_minutes is not None:
+        user.daily_minutes = body.daily_minutes
+    if body.daily_new_concepts is not None:
+        user.daily_new_concepts = body.daily_new_concepts
+    if body.busy_minutes is not None:
+        user.busy_minutes = body.busy_minutes
     if revoke_sessions:
         await db.execute(delete(UserSession).where(UserSession.user_id == user.id))
     await db.commit()
