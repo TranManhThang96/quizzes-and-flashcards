@@ -1,6 +1,20 @@
 {
   "components": {
     "schemas": {
+      "AnswerIn": {
+        "properties": {
+          "answer": {
+            "maxLength": 2000,
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "AnswerIn",
+        "type": "object"
+      },
       "AttemptIn": {
         "properties": {
           "answer": {
@@ -73,21 +87,18 @@
         "title": "AttemptIn",
         "type": "object"
       },
-      "AttemptOut": {
+      "AttemptItem": {
         "properties": {
           "answer": {
-            "title": "Answer"
-          },
-          "confidence": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Confidence"
+            "title": "Answer"
           },
           "correct": {
             "anyOf": [
@@ -100,16 +111,6 @@
             ],
             "title": "Correct"
           },
-          "evaluation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EvaluationOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "explanation": {
             "anyOf": [
               {
@@ -121,50 +122,34 @@
             ],
             "title": "Explanation"
           },
-          "grade": {
-            "anyOf": [
-              {
-                "enum": [
-                  "again",
-                  "hard",
-                  "good",
-                  "easy"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Grade"
+          "level": {
+            "title": "Level",
+            "type": "string"
           },
-          "id": {
-            "title": "Id",
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
             "type": "integer"
           },
-          "key_points": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key Points"
-          },
-          "needs_self_grade": {
-            "title": "Needs Self Grade",
-            "type": "boolean"
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
           },
           "question_id": {
             "title": "Question Id",
             "type": "integer"
           },
-          "reference_answer": {
+          "question_type": {
+            "title": "Question Type",
+            "type": "string"
+          },
+          "saved_answer": {
             "anyOf": [
               {
                 "type": "string"
@@ -173,45 +158,27 @@
                 "type": "null"
               }
             ],
-            "title": "Reference Answer"
+            "title": "Saved Answer"
           },
-          "score": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Score"
-          },
-          "tradeoffs": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Tradeoffs"
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
           }
         },
         "required": [
-          "id",
           "question_id",
-          "confidence",
-          "answer",
+          "position",
+          "topic_id",
+          "level",
+          "question_type",
+          "prompt",
+          "options",
+          "saved_answer",
           "correct",
-          "grade",
-          "score",
-          "needs_self_grade"
+          "answer",
+          "explanation"
         ],
-        "title": "AttemptOut",
+        "title": "AttemptItem",
         "type": "object"
       },
       "Body_add_pdf_source_api_admin_sources_pdf_post": {
@@ -226,6 +193,60 @@
           "file"
         ],
         "title": "Body_add_pdf_source_api_admin_sources_pdf_post",
+        "type": "object"
+      },
+      "BuildLine": {
+        "properties": {
+          "count": {
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "easy",
+              "medium",
+              "hard",
+              "expert"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_id",
+          "level",
+          "count"
+        ],
+        "title": "BuildLine",
+        "type": "object"
+      },
+      "BuildRequest": {
+        "properties": {
+          "build_config": {
+            "items": {
+              "$ref": "#/components/schemas/BuildLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Build Config",
+            "type": "array"
+          },
+          "prefer_weak": {
+            "default": false,
+            "title": "Prefer Weak",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "build_config"
+        ],
+        "title": "BuildRequest",
         "type": "object"
       },
       "ConceptDraft": {
@@ -498,6 +519,69 @@
         "title": "EvaluationOut",
         "type": "object"
       },
+      "ExamIn": {
+        "properties": {
+          "build_config": {
+            "items": {
+              "$ref": "#/components/schemas/BuildLine"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Build Config",
+            "type": "array"
+          },
+          "prefer_weak": {
+            "default": false,
+            "title": "Prefer Weak",
+            "type": "boolean"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_config",
+          "title"
+        ],
+        "title": "ExamIn",
+        "type": "object"
+      },
+      "ExamPatch": {
+        "properties": {
+          "question_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Ids"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "ExamPatch",
+        "type": "object"
+      },
       "GradeIn": {
         "properties": {
           "grade": {
@@ -541,6 +625,42 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "LineOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "integer"
+          },
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "requested": {
+            "title": "Requested",
+            "type": "integer"
+          },
+          "selected_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Selected Ids",
+            "type": "array"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_id",
+          "level",
+          "requested",
+          "available",
+          "selected_ids"
+        ],
+        "title": "LineOut",
         "type": "object"
       },
       "LoginIn": {
@@ -607,6 +727,81 @@
           "removed"
         ],
         "title": "MergeOut",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/LineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "lines",
+          "total"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
+      "PublicItem": {
+        "properties": {
+          "level": {
+            "title": "Level",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "integer"
+          },
+          "question_type": {
+            "title": "Question Type",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "question_id",
+          "position",
+          "topic_id",
+          "level",
+          "question_type",
+          "prompt",
+          "options"
+        ],
+        "title": "PublicItem",
         "type": "object"
       },
       "QuestionIn": {
@@ -1362,6 +1557,350 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "app__admin__exams__ExamDetail": {
+        "properties": {
+          "build_config": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Build Config",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "build_config",
+          "created_at",
+          "items"
+        ],
+        "title": "ExamDetail",
+        "type": "object"
+      },
+      "app__admin__exams__ExamSummary": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "item_count"
+        ],
+        "title": "ExamSummary",
+        "type": "object"
+      },
+      "app__user__exams__AttemptOut": {
+        "properties": {
+          "exam_id": {
+            "title": "Exam Id",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          }
+        },
+        "required": [
+          "id",
+          "exam_id",
+          "submitted_at",
+          "score",
+          "items"
+        ],
+        "title": "AttemptOut",
+        "type": "object"
+      },
+      "app__user__exams__ExamDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "items"
+        ],
+        "title": "ExamDetail",
+        "type": "object"
+      },
+      "app__user__exams__ExamSummary": {
+        "properties": {
+          "attempt_count": {
+            "title": "Attempt Count",
+            "type": "integer"
+          },
+          "best_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Score"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_count": {
+            "title": "Item Count",
+            "type": "integer"
+          },
+          "last_attempt_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "item_count",
+          "best_score",
+          "attempt_count",
+          "last_attempt_id"
+        ],
+        "title": "ExamSummary",
+        "type": "object"
+      },
+      "app__user__study__AttemptOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correct"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "grade": {
+            "anyOf": [
+              {
+                "enum": [
+                  "again",
+                  "hard",
+                  "good",
+                  "easy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grade"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key Points"
+          },
+          "needs_self_grade": {
+            "title": "Needs Self Grade",
+            "type": "boolean"
+          },
+          "question_id": {
+            "title": "Question Id",
+            "type": "integer"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "tradeoffs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tradeoffs"
+          }
+        },
+        "required": [
+          "id",
+          "question_id",
+          "confidence",
+          "answer",
+          "correct",
+          "grade",
+          "score",
+          "needs_self_grade"
+        ],
+        "title": "AttemptOut",
+        "type": "object"
       }
     }
   },
@@ -1664,6 +2203,348 @@
           }
         },
         "summary": "Patch Concept",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/exams": {
+      "get": {
+        "operationId": "list_exams_api_admin_exams_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__admin__exams__ExamSummary"
+                  },
+                  "title": "Response List Exams Api Admin Exams Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Exams",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "create_exam_api_admin_exams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__admin__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Exam",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/exams/preview": {
+      "post": {
+        "operationId": "preview_exam_api_admin_exams_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Exam",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/exams/{exam_id}": {
+      "delete": {
+        "operationId": "delete_exam_api_admin_exams__exam_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Exam",
+        "tags": [
+          "admin"
+        ]
+      },
+      "get": {
+        "operationId": "get_exam_api_admin_exams__exam_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__admin__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Exam",
+        "tags": [
+          "admin"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_exam_api_admin_exams__exam_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExamPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__admin__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Patch Exam",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/exams/{exam_id}/archive": {
+      "post": {
+        "operationId": "archive_exam_api_admin_exams__exam_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__admin__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Archive Exam",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/exams/{exam_id}/publish": {
+      "post": {
+        "operationId": "publish_exam_api_admin_exams__exam_id__publish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__admin__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Publish Exam",
         "tags": [
           "admin"
         ]
@@ -2550,6 +3431,144 @@
         ]
       }
     },
+    "/api/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "get_attempt_api_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__user__exams__AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Attempt",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/attempts/{attempt_id}/answers/{question_id}": {
+      "put": {
+        "operationId": "save_answer_api_attempts__attempt_id__answers__question_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "title": "Question Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Answer",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/attempts/{attempt_id}/submit": {
+      "post": {
+        "operationId": "submit_attempt_api_attempts__attempt_id__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "title": "Attempt Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__user__exams__AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit Attempt",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "login_api_auth_login_post",
@@ -2623,6 +3642,115 @@
         "summary": "Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/exams": {
+      "get": {
+        "operationId": "list_exams_api_exams_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/app__user__exams__ExamSummary"
+                  },
+                  "title": "Response List Exams Api Exams Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Exams",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/exams/{exam_id}": {
+      "get": {
+        "operationId": "get_exam_api_exams__exam_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__user__exams__ExamDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Exam",
+        "tags": [
+          "exams"
+        ]
+      }
+    },
+    "/api/exams/{exam_id}/attempts": {
+      "post": {
+        "operationId": "start_attempt_api_exams__exam_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exam_id",
+            "required": true,
+            "schema": {
+              "title": "Exam Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/app__user__exams__AttemptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Attempt",
+        "tags": [
+          "exams"
         ]
       }
     },
@@ -2739,7 +3867,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AttemptOut"
+                  "$ref": "#/components/schemas/app__user__study__AttemptOut"
                 }
               }
             },
@@ -2791,7 +3919,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AttemptOut"
+                  "$ref": "#/components/schemas/app__user__study__AttemptOut"
                 }
               }
             },

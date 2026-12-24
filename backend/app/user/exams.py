@@ -11,14 +11,16 @@ from app.auth.deps import get_current_user
 from app.clock import utcnow
 from app.db import get_db
 from app.models import (
+    Attempt,
     AttemptAnswer,
     Exam,
     ExamAttempt,
     ExamItem,
-    Item,
+    Question,
     User,
 )
-from app.reviews import apply_review
+from app.reviews import update_review_state
+from app.srs import Grade
 
 router = APIRouter(prefix="/api", tags=["exams"])
 
@@ -33,7 +35,7 @@ class ExamSummary(BaseModel):
 
 
 class PublicItem(BaseModel):
-    item_id: int
+    question_id: int
     position: int
     topic_id: int
     level: str
@@ -67,14 +69,14 @@ class AnswerIn(BaseModel):
     answer: str = Field(max_length=2000)
 
 
-def _public_item(item: Item, position: int) -> PublicItem:
-    content: dict[str, Any] = item.content
+def _public_item(question: Question, position: int) -> PublicItem:
+    content: dict[str, Any] = question.content
     return PublicItem(
-        item_id=item.id,
+        question_id=question.id,
         position=position,
-        topic_id=item.topic_id,
-        level=item.level,
-        question_type=content["type"],
+        topic_id=question.topic_id,
+        level=question.level,
+        question_type=question.format,
         prompt=content["prompt"],
         options=content["options"],
     )
@@ -103,14 +105,14 @@ async def _own_attempt(
 async def _attempt_out(db: AsyncSession, attempt: ExamAttempt) -> AttemptOut:
     rows = (
         await db.execute(
-            select(ExamItem.position, Item)
-            .join(Item, Item.id == ExamItem.item_id)
+            select(ExamItem.position, Question)
+            .join(Question, Question.id == ExamItem.question_id)
             .where(ExamItem.exam_id == attempt.exam_id)
             .order_by(ExamItem.position)
         )
     ).all()
     answers = {
-        answer.item_id: answer
+        answer.question_id: answer
         for answer in (
             await db.execute(
                 select(AttemptAnswer).where(AttemptAnswer.attempt_id == attempt.id)
@@ -119,16 +121,16 @@ async def _attempt_out(db: AsyncSession, attempt: ExamAttempt) -> AttemptOut:
     }
     submitted = attempt.submitted_at is not None
     items: list[AttemptItem] = []
-    for position, item in rows:
-        public = _public_item(item, position)
-        saved = answers.get(item.id)
+    for position, question in rows:
+        public = _public_item(question, position)
+        saved = answers.get(question.id)
         items.append(
             AttemptItem(
                 **public.model_dump(),
                 saved_answer=saved.answer if saved is not None else None,
                 correct=saved.correct if submitted and saved is not None else None,
-                # Snapshot written at submit time, not the live item: editing
-                # an item later must not rewrite an old attempt's result.
+                # Snapshot written at submit time, not the live question: editing
+                # a question later must not rewrite an old attempt's result.
                 answer=saved.answer_text if submitted and saved is not None else None,
                 explanation=(
                     saved.explanation_text if submitted and saved is not None else None
@@ -168,7 +170,7 @@ async def list_exams(
         .scalar_subquery()
     )
     stmt = (
-        select(Exam, func.count(ExamItem.item_id), best, count, last)
+        select(Exam, func.count(ExamItem.question_id), best, count, last)
         .outerjoin(ExamItem, ExamItem.exam_id == Exam.id)
         .where(Exam.status == "published")
         .group_by(Exam.id)
@@ -198,8 +200,8 @@ async def get_exam(
     exam = await _published_exam(db, exam_id)
     rows = (
         await db.execute(
-            select(ExamItem.position, Item)
-            .join(Item, Item.id == ExamItem.item_id)
+            select(ExamItem.position, Question)
+            .join(Question, Question.id == ExamItem.question_id)
             .where(ExamItem.exam_id == exam.id)
             .order_by(ExamItem.position)
         )
@@ -207,7 +209,7 @@ async def get_exam(
     return ExamDetail(
         id=exam.id,
         title=exam.title,
-        items=[_public_item(item, position) for position, item in rows],
+        items=[_public_item(question, position) for position, question in rows],
     )
 
 
@@ -277,10 +279,10 @@ async def get_attempt(
     return await _attempt_out(db, await _own_attempt(db, attempt_id, user.id))
 
 
-@router.put("/attempts/{attempt_id}/answers/{item_id}", status_code=204)
+@router.put("/attempts/{attempt_id}/answers/{question_id}", status_code=204)
 async def save_answer(
     attempt_id: int,
-    item_id: int,
+    question_id: int,
     body: AnswerIn,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -292,24 +294,24 @@ async def save_answer(
         await db.execute(
             select(ExamItem).where(
                 ExamItem.exam_id == attempt.exam_id,
-                ExamItem.item_id == item_id,
+                ExamItem.question_id == question_id,
             )
         )
     ).scalar_one_or_none()
     if belongs is None:
-        raise HTTPException(status_code=404, detail="Item not in this exam")
-    item = await db.get(Item, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail="Item not found")
-    if body.answer not in item.content.get("options", []):
+        raise HTTPException(status_code=404, detail="Question not in this exam")
+    question = await db.get(Question, question_id)
+    if question is None:
+        raise HTTPException(status_code=404, detail="Question not found")
+    if body.answer not in question.content.get("options", []):
         raise HTTPException(status_code=422, detail="Answer must be an option")
-    row = await db.get(AttemptAnswer, (attempt.id, item_id))
+    row = await db.get(AttemptAnswer, (attempt.id, question_id))
     now = utcnow()
     if row is None:
         db.add(
             AttemptAnswer(
                 attempt_id=attempt.id,
-                item_id=item_id,
+                question_id=question_id,
                 answer=body.answer,
                 answered_at=now,
             )
@@ -330,17 +332,17 @@ async def submit_attempt(
     attempt = await _own_attempt(db, attempt_id, user.id, lock=True)
     if attempt.submitted_at is not None:
         raise HTTPException(status_code=409, detail="Attempt already submitted")
-    items = list(
+    questions = list(
         (
             await db.execute(
-                select(Item)
-                .join(ExamItem, ExamItem.item_id == Item.id)
+                select(Question)
+                .join(ExamItem, ExamItem.question_id == Question.id)
                 .where(ExamItem.exam_id == attempt.exam_id)
             )
         ).scalars()
     )
     answers = {
-        answer.item_id: answer
+        answer.question_id: answer
         for answer in (
             await db.execute(
                 select(AttemptAnswer).where(AttemptAnswer.attempt_id == attempt.id)
@@ -349,37 +351,47 @@ async def submit_attempt(
     }
     now = utcnow()
     correct_count = 0
-    for item in items:
-        row = answers.get(item.id)
-        correct = row is not None and row.answer == item.content.get("answer")
+    for question in questions:
+        row = answers.get(question.id)
+        correct = row is not None and row.answer == question.content.get("answer")
         if correct:
             correct_count += 1
+        answer_value = row.answer if row is not None else None
         if row is None:
             db.add(
                 AttemptAnswer(
                     attempt_id=attempt.id,
-                    item_id=item.id,
+                    question_id=question.id,
                     answer=None,
                     correct=correct,
-                    answer_text=item.content.get("answer"),
-                    explanation_text=item.content.get("explanation", ""),
+                    answer_text=question.content.get("answer"),
+                    explanation_text=question.content.get("explanation", ""),
                     answered_at=now,
                 )
             )
         else:
             row.correct = correct
-            row.answer_text = item.content.get("answer")
-            row.explanation_text = item.content.get("explanation", "")
-        await apply_review(
-            db,
-            user_id=user.id,
-            item_id=item.id,
-            grade="good" if correct else "again",
-            context="exam",
-            now=now,
-            confidence=None,
+            row.answer_text = question.content.get("answer")
+            row.explanation_text = question.content.get("explanation", "")
+        grade: Grade = "good" if correct else "again"
+        db.add(
+            Attempt(
+                user_id=user.id,
+                question_id=question.id,
+                context="exam",
+                answer=answer_value,
+                confidence=None,
+                correct=correct,
+                score=None,
+                grade=grade,
+                exam_attempt_id=attempt.id,
+                at=now,
+            )
+        )
+        await update_review_state(
+            db, user_id=user.id, question_id=question.id, grade=grade, now=now
         )
     attempt.submitted_at = now
-    attempt.score = int(100 * correct_count / len(items) + 0.5) if items else 0
+    attempt.score = int(100 * correct_count / len(questions) + 0.5) if questions else 0
     await db.commit()
     return await _attempt_out(db, attempt)

@@ -6,11 +6,12 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.admin.items import ItemOut
+from app.admin.questions import QuestionOut, question_out
 from app.auth.deps import require_admin
+from app.content import CHOICE_FORMATS
 from app.db import get_db
 from app.exams import BuildLine, LineSelection, select_for_config
-from app.models import Exam, ExamItem, Item, Topic, User
+from app.models import Concept, Exam, ExamItem, Question, Topic, User
 
 router = APIRouter(
     prefix="/api/admin/exams", tags=["admin"], dependencies=[Depends(require_admin)]
@@ -35,7 +36,7 @@ class ExamIn(BuildRequest):
 
 class ExamPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=200)
-    item_ids: list[int] | None = None
+    question_ids: list[int] | None = None
 
 
 class ExamSummary(BaseModel):
@@ -54,7 +55,7 @@ class LineOut(BaseModel):
 
 
 class PreviewOut(BaseModel):
-    items: list[ItemOut]
+    items: list[QuestionOut]
     lines: list[LineOut]
     total: int
 
@@ -65,7 +66,7 @@ class ExamDetail(BaseModel):
     status: str
     build_config: list[dict[str, Any]]
     created_at: datetime
-    items: list[ItemOut]
+    items: list[QuestionOut]
 
 
 def _shortages(selections: list[LineSelection]) -> list[dict[str, Any]]:
@@ -98,23 +99,22 @@ async def _exam_or_404(db: AsyncSession, exam_id: int) -> Exam:
 
 
 async def _exam_detail(db: AsyncSession, exam: Exam) -> ExamDetail:
-    items = list(
-        (
-            await db.execute(
-                select(Item)
-                .join(ExamItem, ExamItem.item_id == Item.id)
-                .where(ExamItem.exam_id == exam.id)
-                .order_by(ExamItem.position)
-            )
-        ).scalars()
-    )
+    rows = (
+        await db.execute(
+            select(Question, Concept.title)
+            .join(Concept, Concept.id == Question.concept_id)
+            .join(ExamItem, ExamItem.question_id == Question.id)
+            .where(ExamItem.exam_id == exam.id)
+            .order_by(ExamItem.position)
+        )
+    ).all()
     return ExamDetail(
         id=exam.id,
         title=exam.title,
         status=exam.status,
         build_config=exam.build_config,
         created_at=exam.created_at,
-        items=[ItemOut.model_validate(item) for item in items],
+        items=[question_out(question, title) for question, title in rows],
     )
 
 
@@ -123,7 +123,7 @@ async def list_exams(
     status: str | None = None, db: AsyncSession = Depends(get_db)
 ) -> list[ExamSummary]:
     stmt = (
-        select(Exam, func.count(ExamItem.item_id))
+        select(Exam, func.count(ExamItem.question_id))
         .outerjoin(ExamItem, ExamItem.exam_id == Exam.id)
         .group_by(Exam.id)
         .order_by(Exam.id.desc())
@@ -144,18 +144,22 @@ async def preview_exam(
     selections = await select_for_config(
         db, body.build_config, prefer_weak=body.prefer_weak
     )
-    ids = [item_id for selection in selections for item_id in selection.selected]
-    items: list[Item] = []
+    ids = [
+        question_id for selection in selections for question_id in selection.selected
+    ]
+    by_id: dict[int, tuple[Question, str]] = {}
     if ids:
-        by_id = {
-            item.id: item
-            for item in (
-                await db.execute(select(Item).where(Item.id.in_(ids)))
-            ).scalars()
-        }
-        items = [by_id[item_id] for item_id in ids]
+        rows = (
+            await db.execute(
+                select(Question, Concept.title)
+                .join(Concept, Concept.id == Question.concept_id)
+                .where(Question.id.in_(ids))
+            )
+        ).all()
+        by_id = {question.id: (question, title) for question, title in rows}
+    items = [question_out(*by_id[question_id]) for question_id in ids]
     return PreviewOut(
-        items=[ItemOut.model_validate(item) for item in items],
+        items=items,
         lines=[
             LineOut(
                 topic_id=selection.topic_id,
@@ -197,8 +201,10 @@ async def create_exam(
     for selection in selections:
         # Chọn ngẫu nhiên nhưng vị trí cố định: preview hiển thị theo
         # selected_ids, còn đề đã tạo thì xếp theo id để test và UI ổn định.
-        for item_id in sorted(selection.selected):
-            db.add(ExamItem(exam_id=exam.id, item_id=item_id, position=position))
+        for question_id in sorted(selection.selected):
+            db.add(
+                ExamItem(exam_id=exam.id, question_id=question_id, position=position)
+            )
             position += 1
     await db.commit()
     return await _exam_detail(db, exam)
@@ -216,30 +222,35 @@ async def patch_exam(
     exam = await _exam_or_404(db, exam_id)
     if body.title is not None:
         exam.title = body.title
-    if body.item_ids is not None:
+    if body.question_ids is not None:
         if exam.status != "draft":
             raise HTTPException(
-                status_code=409, detail="Only a draft exam can change its items"
+                status_code=409, detail="Only a draft exam can change its questions"
             )
-        ids = body.item_ids
+        ids = body.question_ids
         if not ids:
-            raise HTTPException(status_code=422, detail="An exam needs an item")
+            raise HTTPException(status_code=422, detail="An exam needs a question")
         if len(set(ids)) != len(ids):
-            raise HTTPException(status_code=422, detail="Duplicate item ids")
-        items = list((await db.execute(select(Item).where(Item.id.in_(ids)))).scalars())
-        if len(items) != len(ids):
-            raise HTTPException(status_code=404, detail="Item not found")
-        if any(item.kind != "question" for item in items):
+            raise HTTPException(status_code=422, detail="Duplicate question ids")
+        questions = list(
+            (await db.execute(select(Question).where(Question.id.in_(ids)))).scalars()
+        )
+        if len(questions) != len(ids):
+            raise HTTPException(status_code=404, detail="Question not found")
+        if any(question.format not in CHOICE_FORMATS for question in questions):
             raise HTTPException(
-                status_code=422, detail="Exams accept question items only"
+                status_code=422,
+                detail="Exams accept mcq and true_false questions only",
             )
-        if any(item.status != "published" for item in items):
+        if any(question.status != "published" for question in questions):
             raise HTTPException(
-                status_code=422, detail="Exams accept published items only"
+                status_code=422, detail="Exams accept published questions only"
             )
         await db.execute(delete(ExamItem).where(ExamItem.exam_id == exam.id))
-        for position, item_id in enumerate(ids, start=1):
-            db.add(ExamItem(exam_id=exam.id, item_id=item_id, position=position))
+        for position, question_id in enumerate(ids, start=1):
+            db.add(
+                ExamItem(exam_id=exam.id, question_id=question_id, position=position)
+            )
     await db.commit()
     return await _exam_detail(db, exam)
 
@@ -249,23 +260,26 @@ async def publish_exam(exam_id: int, db: AsyncSession = Depends(get_db)) -> Exam
     exam = await _exam_or_404(db, exam_id)
     if exam.status != "draft":
         raise HTTPException(status_code=409, detail="Exam is not a draft")
-    items = list(
+    questions = list(
         (
             await db.execute(
-                select(Item)
-                .join(ExamItem, ExamItem.item_id == Item.id)
+                select(Question)
+                .join(ExamItem, ExamItem.question_id == Question.id)
                 .where(ExamItem.exam_id == exam.id)
             )
         ).scalars()
     )
-    if not items:
-        raise HTTPException(status_code=409, detail="Exam has no items")
-    # An item can be archived (or otherwise change) between picking and
-    # publishing. The published list must still be made of questions.
-    if any(item.kind != "question" or item.status != "published" for item in items):
+    if not questions:
+        raise HTTPException(status_code=409, detail="Exam has no questions")
+    # A question can be archived (or otherwise change) between picking and
+    # publishing. The published list must still be made of choice questions.
+    if any(
+        question.format not in CHOICE_FORMATS or question.status != "published"
+        for question in questions
+    ):
         raise HTTPException(
             status_code=409,
-            detail="Every exam item must still be a published question",
+            detail="Every exam item must still be a published mcq or true_false question",
         )
     exam.status = "published"
     await db.commit()

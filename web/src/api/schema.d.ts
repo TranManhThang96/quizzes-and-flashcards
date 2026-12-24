@@ -58,6 +58,94 @@ export interface paths {
         patch: operations["patch_concept_api_admin_concepts__concept_id__patch"];
         trace?: never;
     };
+    "/api/admin/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exams */
+        get: operations["list_exams_api_admin_exams_get"];
+        put?: never;
+        /** Create Exam */
+        post: operations["create_exam_api_admin_exams_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/exams/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Exam */
+        post: operations["preview_exam_api_admin_exams_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/exams/{exam_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exam */
+        get: operations["get_exam_api_admin_exams__exam_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Exam */
+        delete: operations["delete_exam_api_admin_exams__exam_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch Exam */
+        patch: operations["patch_exam_api_admin_exams__exam_id__patch"];
+        trace?: never;
+    };
+    "/api/admin/exams/{exam_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive Exam */
+        post: operations["archive_exam_api_admin_exams__exam_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/exams/{exam_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Exam */
+        post: operations["publish_exam_api_admin_exams__exam_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/questions": {
         parameters: {
             query?: never;
@@ -284,6 +372,57 @@ export interface paths {
         patch: operations["patch_user_api_admin_users__user_id__patch"];
         trace?: never;
     };
+    "/api/attempts/{attempt_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Attempt */
+        get: operations["get_attempt_api_attempts__attempt_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/answers/{question_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Answer */
+        put: operations["save_answer_api_attempts__attempt_id__answers__question_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/attempts/{attempt_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Attempt */
+        post: operations["submit_attempt_api_attempts__attempt_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -329,6 +468,57 @@ export interface paths {
         get: operations["me_api_auth_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Exams */
+        get: operations["list_exams_api_exams_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Exam */
+        get: operations["get_exam_api_exams__exam_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exams/{exam_id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Attempt */
+        post: operations["start_attempt_api_exams__exam_id__attempts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -458,6 +648,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerIn */
+        AnswerIn: {
+            /** Answer */
+            answer: string;
+        };
         /** AttemptIn */
         AttemptIn: {
             /** Answer */
@@ -480,38 +675,57 @@ export interface components {
             /** Text */
             text?: string | null;
         };
-        /** AttemptOut */
-        AttemptOut: {
+        /** AttemptItem */
+        AttemptItem: {
             /** Answer */
-            answer: unknown;
-            /** Confidence */
-            confidence: number | null;
+            answer: string | null;
             /** Correct */
             correct: boolean | null;
-            evaluation?: components["schemas"]["EvaluationOut"] | null;
             /** Explanation */
-            explanation?: string | null;
-            /** Grade */
-            grade: ("again" | "hard" | "good" | "easy") | null;
-            /** Id */
-            id: number;
-            /** Key Points */
-            key_points?: string[] | null;
-            /** Needs Self Grade */
-            needs_self_grade: boolean;
+            explanation: string | null;
+            /** Level */
+            level: string;
+            /** Options */
+            options: string[];
+            /** Position */
+            position: number;
+            /** Prompt */
+            prompt: string;
             /** Question Id */
             question_id: number;
-            /** Reference Answer */
-            reference_answer?: string | null;
-            /** Score */
-            score: number | null;
-            /** Tradeoffs */
-            tradeoffs?: string[] | null;
+            /** Question Type */
+            question_type: string;
+            /** Saved Answer */
+            saved_answer: string | null;
+            /** Topic Id */
+            topic_id: number;
         };
         /** Body_add_pdf_source_api_admin_sources_pdf_post */
         Body_add_pdf_source_api_admin_sources_pdf_post: {
             /** File */
             file: string;
+        };
+        /** BuildLine */
+        BuildLine: {
+            /** Count */
+            count: number;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "easy" | "medium" | "hard" | "expert";
+            /** Topic Id */
+            topic_id: number;
+        };
+        /** BuildRequest */
+        BuildRequest: {
+            /** Build Config */
+            build_config: components["schemas"]["BuildLine"][];
+            /**
+             * Prefer Weak
+             * @default false
+             */
+            prefer_weak: boolean;
         };
         /** ConceptDraft */
         ConceptDraft: {
@@ -616,6 +830,25 @@ export interface components {
             /** Total Score */
             total_score: number;
         };
+        /** ExamIn */
+        ExamIn: {
+            /** Build Config */
+            build_config: components["schemas"]["BuildLine"][];
+            /**
+             * Prefer Weak
+             * @default false
+             */
+            prefer_weak: boolean;
+            /** Title */
+            title: string;
+        };
+        /** ExamPatch */
+        ExamPatch: {
+            /** Question Ids */
+            question_ids?: number[] | null;
+            /** Title */
+            title?: string | null;
+        };
         /** GradeIn */
         GradeIn: {
             /**
@@ -630,6 +863,19 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LineOut */
+        LineOut: {
+            /** Available */
+            available: number;
+            /** Level */
+            level: string;
+            /** Requested */
+            requested: number;
+            /** Selected Ids */
+            selected_ids: number[];
+            /** Topic Id */
+            topic_id: number;
         };
         /** LoginIn */
         LoginIn: {
@@ -653,6 +899,32 @@ export interface components {
             moved: number;
             /** Removed */
             removed: number;
+        };
+        /** PreviewOut */
+        PreviewOut: {
+            /** Items */
+            items: components["schemas"]["QuestionOut"][];
+            /** Lines */
+            lines: components["schemas"]["LineOut"][];
+            /** Total */
+            total: number;
+        };
+        /** PublicItem */
+        PublicItem: {
+            /** Level */
+            level: string;
+            /** Options */
+            options: string[];
+            /** Position */
+            position: number;
+            /** Prompt */
+            prompt: string;
+            /** Question Id */
+            question_id: number;
+            /** Question Type */
+            question_type: string;
+            /** Topic Id */
+            topic_id: number;
         };
         /** QuestionIn */
         QuestionIn: {
@@ -920,6 +1192,102 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** ExamDetail */
+        app__admin__exams__ExamDetail: {
+            /** Build Config */
+            build_config: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["QuestionOut"][];
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** ExamSummary */
+        app__admin__exams__ExamSummary: {
+            /** Id */
+            id: number;
+            /** Item Count */
+            item_count: number;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+        };
+        /** AttemptOut */
+        app__user__exams__AttemptOut: {
+            /** Exam Id */
+            exam_id: number;
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["AttemptItem"][];
+            /** Score */
+            score: number | null;
+            /** Submitted At */
+            submitted_at: string | null;
+        };
+        /** ExamDetail */
+        app__user__exams__ExamDetail: {
+            /** Id */
+            id: number;
+            /** Items */
+            items: components["schemas"]["PublicItem"][];
+            /** Title */
+            title: string;
+        };
+        /** ExamSummary */
+        app__user__exams__ExamSummary: {
+            /** Attempt Count */
+            attempt_count: number;
+            /** Best Score */
+            best_score: number | null;
+            /** Id */
+            id: number;
+            /** Item Count */
+            item_count: number;
+            /** Last Attempt Id */
+            last_attempt_id: number | null;
+            /** Title */
+            title: string;
+        };
+        /** AttemptOut */
+        app__user__study__AttemptOut: {
+            /** Answer */
+            answer: unknown;
+            /** Confidence */
+            confidence: number | null;
+            /** Correct */
+            correct: boolean | null;
+            evaluation?: components["schemas"]["EvaluationOut"] | null;
+            /** Explanation */
+            explanation?: string | null;
+            /** Grade */
+            grade: ("again" | "hard" | "good" | "easy") | null;
+            /** Id */
+            id: number;
+            /** Key Points */
+            key_points?: string[] | null;
+            /** Needs Self Grade */
+            needs_self_grade: boolean;
+            /** Question Id */
+            question_id: number;
+            /** Reference Answer */
+            reference_answer?: string | null;
+            /** Score */
+            score: number | null;
+            /** Tradeoffs */
+            tradeoffs?: string[] | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -1111,6 +1479,260 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConceptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_exams_api_admin_exams_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_exam_api_admin_exams_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_exam_api_admin_exams_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_exam_api_admin_exams__exam_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_exam_api_admin_exams__exam_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_exam_api_admin_exams__exam_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExamPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_exam_api_admin_exams__exam_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_exam_api_admin_exams__exam_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__admin__exams__ExamDetail"];
                 };
             };
             /** @description Validation Error */
@@ -1692,6 +2314,102 @@ export interface operations {
             };
         };
     };
+    get_attempt_api_attempts__attempt_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__user__exams__AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_answer_api_attempts__attempt_id__answers__question_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+                question_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_attempt_api_attempts__attempt_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__user__exams__AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_api_auth_login_post: {
         parameters: {
             query?: never;
@@ -1759,6 +2477,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserOut"];
+                };
+            };
+        };
+    };
+    list_exams_api_exams_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__user__exams__ExamSummary"][];
+                };
+            };
+        };
+    };
+    get_exam_api_exams__exam_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__user__exams__ExamDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_attempt_api_exams__exam_id__attempts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exam_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["app__user__exams__AttemptOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1855,7 +2655,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AttemptOut"];
+                    "application/json": components["schemas"]["app__user__study__AttemptOut"];
                 };
             };
             /** @description Validation Error */
@@ -1890,7 +2690,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AttemptOut"];
+                    "application/json": components["schemas"]["app__user__study__AttemptOut"];
                 };
             };
             /** @description Validation Error */

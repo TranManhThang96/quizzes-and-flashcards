@@ -4,8 +4,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Float, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.content import Level
-from app.models import Item, ReviewLog
+from app.content import CHOICE_FORMATS, Level
+from app.models import Attempt, Question
 
 
 class BuildLine(BaseModel):
@@ -26,21 +26,21 @@ class LineSelection:
 async def select_for_config(
     db: AsyncSession, lines: list[BuildLine], *, prefer_weak: bool
 ) -> list[LineSelection]:
-    """Pick questions for every requested (topic, level) row, never borrowing."""
+    """Pick choice questions for every (topic, level) row, never borrowing."""
     selections: list[LineSelection] = []
     for line in lines:
-        total = func.count(ReviewLog.id)
-        wrong = func.count(ReviewLog.id).filter(ReviewLog.correct.is_(False))
+        total = func.count(Attempt.id)
+        wrong = func.count(Attempt.id).filter(Attempt.correct.is_(False))
         stmt = (
-            select(Item.id)
-            .outerjoin(ReviewLog, ReviewLog.item_id == Item.id)
+            select(Question.id)
+            .outerjoin(Attempt, Attempt.question_id == Question.id)
             .where(
-                Item.topic_id == line.topic_id,
-                Item.level == line.level,
-                Item.kind == "question",
-                Item.status == "published",
+                Question.topic_id == line.topic_id,
+                Question.level == line.level,
+                Question.format.in_(CHOICE_FORMATS),
+                Question.status == "published",
             )
-            .group_by(Item.id)
+            .group_by(Question.id)
         )
         if prefer_weak:
             ratio = wrong.cast(Float) / func.nullif(total, 0)
