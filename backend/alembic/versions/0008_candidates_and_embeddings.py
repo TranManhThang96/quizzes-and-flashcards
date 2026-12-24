@@ -6,6 +6,8 @@ Create Date: 2026-11-16
 
 """
 
+import re
+import unicodedata
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -13,14 +15,27 @@ from alembic import op
 from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects import postgresql
 
-from app.content import content_key, parse_content
-
 revision: str = "0008"
 down_revision: Union[str, Sequence[str], None] = "0007"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 REQUIRED_EXTENSIONS = ("vector", "pg_trgm")
+
+
+def _fold(value: str) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFC", value).casefold()).strip()
+
+
+def _legacy_content_key(kind: str, content: dict) -> str:
+    if kind == "flashcard":
+        return _fold(str(content.get("front", "")))
+    if kind == "vocab":
+        return (
+            f"{_fold(str(content.get('word', '')))}\x1f"
+            f"{_fold(str(content.get('part_of_speech', '')))}"
+        )
+    return _fold(str(content.get("prompt", "")))
 
 
 def _assert_extensions() -> None:
@@ -49,15 +64,14 @@ def upgrade() -> None:
     )
     op.add_column("items", sa.Column("embedding", Vector(1536), nullable=True))
 
-    # Backfill in Python: fold() is the single definition of the dedupe key,
-    # and re-implementing NFC + casefold in SQL would drift from it.
+    # Backfill in Python; the folding logic is copied here so the migration
+    # never imports application code that may change later.
     bind = op.get_bind()
     rows = bind.execute(sa.text("select id, kind, content from items")).mappings()
     for row in rows:
-        parsed = parse_content(row["kind"], row["content"])
         bind.execute(
             sa.text("update items set content_key = :key where id = :id"),
-            {"key": content_key(row["kind"], parsed), "id": row["id"]},
+            {"key": _legacy_content_key(row["kind"], row["content"]), "id": row["id"]},
         )
 
     op.create_index(
