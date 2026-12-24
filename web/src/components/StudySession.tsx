@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { userApi } from "../api/endpoints";
-import type { Grade, QueueCard, ReviewSource } from "../api/types";
+import type { Confidence, Grade, QueueCard, ReviewSource } from "../api/types";
 import { SessionSummary } from "./app/SessionSummary";
 import { StudyCard } from "./StudyCard";
 import { Button, ErrorNote } from "./ui";
@@ -12,7 +12,7 @@ interface Props {
   doneText: string;
 }
 
-/** Walks a fixed list of cards. One POST /api/review/answer per card. */
+/** Walks a fixed list of cards. One POST /api/review/answer (with confidence) per card. */
 export function StudySession({ cards, source, doneText }: Props) {
   const [index, setIndex] = useState(0);
   const [grades, setGrades] = useState<Grade[]>([]);
@@ -21,8 +21,13 @@ export function StudySession({ cards, source, doneText }: Props) {
   const startedAt = useRef(Date.now());
 
   const answer = useMutation({
-    mutationFn: (vars: { itemId: number; grade: Grade }) =>
-      userApi.answer({ item_id: vars.itemId, grade: vars.grade, source }),
+    mutationFn: (vars: { itemId: number; grade: Grade; confidence: Confidence }) =>
+      userApi.answer({
+        item_id: vars.itemId,
+        grade: vars.grade,
+        source,
+        confidence: vars.confidence,
+      }),
     onSuccess: (_data, vars) => {
       setGrades((list) => [...list, vars.grade]);
       setIndex((current) => current + 1);
@@ -88,8 +93,8 @@ export function StudySession({ cards, source, doneText }: Props) {
       <StudyCard
         card={card}
         busy={busy}
-        onGrade={(grade) => {
-          if (!busy) answer.mutate({ itemId: card.item_id, grade });
+        onGrade={(grade, confidence) => {
+          if (!busy) answer.mutate({ itemId: card.item_id, grade, confidence });
         }}
       />
       <ErrorNote error={answer.error} />
@@ -111,7 +116,7 @@ export function StudySession({ cards, source, doneText }: Props) {
         </Button>
       </div>
       <p className="text-center text-xs text-muted">
-        1–4 chấm · Space lật · → bỏ qua
+        A/S/D/F độ tự tin · 1–4 chấm · Space lật · → bỏ qua
       </p>
     </div>
   );

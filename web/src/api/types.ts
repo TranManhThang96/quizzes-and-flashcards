@@ -40,6 +40,7 @@ export type AttemptSummary = Res<"/api/attempts", "get">[number];
 export type VocabPage = Res<"/api/vocab", "get">;
 export type VocabItem = VocabPage["items"][number];
 export type Grade = Body<"/api/review/answer", "post">["grade"];
+export type Confidence = Body<"/api/review/answer", "post">["confidence"];
 export type ReviewSource = NonNullable<Body<"/api/review/answer", "post">["source"]>;
 
 export type ExamSummary = Res<"/api/exams", "get">[number];

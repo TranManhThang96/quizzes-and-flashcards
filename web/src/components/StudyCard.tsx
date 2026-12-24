@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import type { Grade, QueueCard } from "../api/types";
+import type { Confidence, Grade, QueueCard } from "../api/types";
 import { gradeForQuestion } from "../lib/grades";
+import { ConfidencePicker } from "./ConfidencePicker";
 import { GradeButtons } from "./GradeButtons";
 import { SpeakButton } from "./SpeakButton";
 import { Button } from "./ui";
@@ -9,7 +10,7 @@ interface Props {
   card: QueueCard;
   /** Parent sets `busy` while the answer is posted; the card ignores input then. */
   busy: boolean;
-  onGrade: (grade: Grade) => void;
+  onGrade: (grade: Grade, confidence: Confidence) => void;
 }
 
 function text(content: Record<string, unknown>, key: string): string {
@@ -22,8 +23,9 @@ function list(content: Record<string, unknown>, key: string): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
-/** Flip card (flashcard, vocab). Tap or Enter/Space reveals; then four grades. */
+/** Flip card (flashcard, vocab). Pick confidence, then tap or Enter/Space reveals; then four grades. */
 function FlipCard({ card, busy, onGrade }: Props) {
+  const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [revealed, setRevealed] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const dragStart = useRef<number | null>(null);
@@ -34,16 +36,22 @@ function FlipCard({ card, busy, onGrade }: Props) {
   const front = isVocab ? text(content, "word") : text(content, "front");
   const examples = list(content, "examples");
 
+  // The card button is disabled until a confidence is chosen; hand it the
+  // focus right after, so a keyboard user goes A/S/D/F then Enter.
   useEffect(() => {
-    toggle.current?.focus();
-  }, []);
+    if (confidence !== null) toggle.current?.focus();
+  }, [confidence]);
+
+  const grade = (value: Grade) => {
+    if (confidence !== null) onGrade(value, confidence);
+  };
 
   const endDrag = () => {
     if (dragStart.current === null) return;
     const moved = dragX;
     dragStart.current = null;
     setDragX(0);
-    if (Math.abs(moved) >= 80 && !busy) onGrade(moved > 0 ? "good" : "again");
+    if (Math.abs(moved) >= 80 && !busy) grade(moved > 0 ? "good" : "again");
   };
 
   return (
@@ -90,10 +98,11 @@ function FlipCard({ card, busy, onGrade }: Props) {
       <button
         ref={toggle}
         type="button"
+        disabled={confidence === null}
         onClick={() => setRevealed((value) => !value)}
         aria-expanded={revealed}
         aria-controls="card-back"
-        className="min-h-64 rounded-card border border-line bg-surface p-6 text-left"
+        className="min-h-64 rounded-card border border-line bg-surface p-6 text-left disabled:opacity-100"
       >
         <span className="text-sm text-muted">
           {card.topic_name} · {card.level}
@@ -106,11 +115,17 @@ function FlipCard({ card, busy, onGrade }: Props) {
           </span>
         ) : null}
         <span className="mt-6 block text-sm text-muted">
-          {revealed ? "Chạm để ẩn đáp án" : "Chạm để lật thẻ"}
+          {confidence === null
+            ? "Chọn độ tự tin trước khi lật thẻ"
+            : revealed
+              ? "Chạm để ẩn đáp án"
+              : "Chạm để lật thẻ"}
         </span>
       </button>
 
       {isVocab ? <SpeakButton text={front} /> : null}
+
+      <ConfidencePicker value={confidence} onChange={setConfidence} disabled={revealed || busy} />
 
       <div id="card-back" role="region" aria-label="Mặt sau của thẻ" hidden={!revealed}>
         {revealed ? (
@@ -128,19 +143,19 @@ function FlipCard({ card, busy, onGrade }: Props) {
       </div>
 
       {revealed ? (
-        <GradeButtons onGrade={onGrade} disabled={busy} />
+        <GradeButtons onGrade={grade} disabled={busy} />
       ) : (
-        <Button onClick={() => setRevealed(true)}>Hiện đáp án</Button>
+        <Button disabled={confidence === null} onClick={() => setRevealed(true)}>
+          Hiện đáp án
+        </Button>
       )}
-      <p className="text-center text-xs text-muted">
-        1–4 chấm · Space lật · vuốt trái/phải
-      </p>
     </div>
   );
 }
 
-/** Question card: choose an option, see the answer, then grade good or again. */
+/** Question card: pick confidence, choose an option, see the answer, then grade good or again. */
 function QuestionCard({ card, busy, onGrade }: Props) {
+  const [confidence, setConfidence] = useState<Confidence | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const content = card.content;
   const options = list(content, "options");
@@ -151,8 +166,8 @@ function QuestionCard({ card, busy, onGrade }: Props) {
   const firstOption = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    firstOption.current?.focus();
-  }, []);
+    if (confidence !== null) firstOption.current?.focus();
+  }, [confidence]);
 
   return (
     <div className="grid gap-4">
@@ -166,6 +181,8 @@ function QuestionCard({ card, busy, onGrade }: Props) {
         </p>
       </div>
 
+      <ConfidencePicker value={confidence} onChange={setConfidence} disabled={revealed || busy} />
+
       <div role="group" aria-labelledby="question-prompt" className="grid gap-2">
         {options.map((option, index) => {
           const isAnswer = revealed && option === answer;
@@ -176,7 +193,7 @@ function QuestionCard({ card, busy, onGrade }: Props) {
               ref={index === 0 ? firstOption : undefined}
               type="button"
               aria-pressed={picked === option}
-              disabled={revealed}
+              disabled={revealed || confidence === null}
               onClick={() => setPicked(option)}
               className={`min-h-14 rounded-2xl border-2 px-4 py-3 text-left disabled:opacity-100 ${
                 isAnswer
@@ -200,7 +217,12 @@ function QuestionCard({ card, busy, onGrade }: Props) {
             {correct ? "Đúng" : "Chưa đúng"}
           </p>
           {explanation ? <p className="text-muted">{explanation}</p> : null}
-          <Button disabled={busy} onClick={() => onGrade(gradeForQuestion(correct))}>
+          <Button
+            disabled={busy || confidence === null}
+            onClick={() => {
+              if (confidence !== null) onGrade(gradeForQuestion(correct), confidence);
+            }}
+          >
             Tiếp tục
           </Button>
         </div>
@@ -210,7 +232,8 @@ function QuestionCard({ card, busy, onGrade }: Props) {
 }
 
 export function StudyCard(props: Props) {
-  // key resets local state (revealed / picked) for every new card.
+  // key resets local state (confidence / revealed / picked) for every new card,
+  // so a confidence chosen for one card never carries over to the next.
   return props.card.kind === "question" ? (
     <QuestionCard key={props.card.item_id} {...props} />
   ) : (
