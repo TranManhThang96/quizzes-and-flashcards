@@ -10,7 +10,7 @@ sau trước khi thực thi, không thêm shim.
 |---|---|---|---|
 | 1. SM-2 → FSRS | [`2026-12-23-fsrs-scheduler.md`](2026-12-23-fsrs-scheduler.md) | `0009` | xong (`ff8153d`) |
 | 2. Confidence + Blind Spots | [`2026-12-23-confidence-blind-spots.md`](2026-12-23-confidence-blind-spots.md) | `0010` | xong (`51fb209`) |
-| 3. Concept-centric + câu mở tự chấm | [`2026-12-23-concept-centric.md`](2026-12-23-concept-centric.md) | `0011` | chưa làm |
+| 3. Concept-centric + câu mở tự chấm | [`2026-12-23-concept-centric.md`](2026-12-23-concept-centric.md) | `0011` | xong (`c2f88a4`) |
 | 4. AI sinh theo concept + Paste & Generate | [`2026-12-23-ai-concept-pipeline.md`](2026-12-23-ai-concept-pipeline.md) | `0012` | chưa làm |
 | 5. AI chấm gợi ý grade | [`2026-12-23-ai-grading.md`](2026-12-23-ai-grading.md) | không | chưa làm |
 | 6. Planner ngân sách + insights đầy đủ | [`2026-12-23-daily-planner-insights.md`](2026-12-23-daily-planner-insights.md) | không | chưa làm |
