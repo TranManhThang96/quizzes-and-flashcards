@@ -20,7 +20,7 @@ def test_vector_and_trigram_extensions_are_installed():
     assert {"vector", "pg_trgm"} <= names
 
 
-def test_items_have_content_key_and_embedding_columns():
+def test_questions_have_content_key_and_embedding_columns():
     import psycopg
 
     from tests.conftest import _libpq_url
@@ -30,13 +30,20 @@ def test_items_have_content_key_and_embedding_columns():
             row[0]
             for row in conn.execute(
                 "select column_name from information_schema.columns "
-                "where table_name = 'items'"
+                "where table_name = 'questions'"
             )
         }
-    assert {"content_key", "embedding"} <= columns
+    assert {
+        "content_key",
+        "embedding",
+        "concept_id",
+        "format",
+        "mastery_level",
+    } <= columns
 
 
 def test_fsrs_migration_replays_review_logs():
+    import json
     from datetime import UTC, datetime
 
     import psycopg
@@ -59,12 +66,11 @@ def test_fsrs_migration_replays_review_logs():
             item_ids = [
                 conn.execute(
                     "insert into items (topic_id, level, kind, content, status, "
-                    "content_hash) values (%s, 'easy', 'flashcard', "
-                    '\'{"front": "a", "back": "b"}\', \'published\', %s) '
-                    "returning id",
-                    (topic_id, content_hash),
+                    "content_hash) values (%s, 'easy', 'flashcard', %s::jsonb, "
+                    "'published', %s) returning id",
+                    (topic_id, json.dumps({"front": front, "back": "b"}), content_hash),
                 ).fetchone()[0]
-                for content_hash in ("h1", "h2")
+                for content_hash, front in (("h1", "a"), ("h2", "b"))
             ]
             for item_id, reps, lapses in ((item_ids[0], 1, 1), (item_ids[1], 4, 0)):
                 conn.execute(
@@ -88,7 +94,7 @@ def test_fsrs_migration_replays_review_logs():
             rows = {
                 row[0]: row[1:]
                 for row in conn.execute(
-                    "select item_id, state, step, stability, difficulty, due_at, "
+                    "select question_id, state, step, stability, difficulty, due_at, "
                     "last_review, reps, lapses from review_states"
                 )
             }
@@ -160,9 +166,9 @@ def test_confidence_migration_keeps_old_logs_with_null():
         command.upgrade(config, "head")
 
         with psycopg.connect(_libpq_url(), autocommit=True) as conn:
-            old = conn.execute("select confidence from review_logs").fetchall()
+            old = conn.execute("select confidence from attempts").fetchall()
             insert = (
-                "insert into review_logs (user_id, item_id, grade, correct, "
+                "insert into attempts (user_id, question_id, grade, correct, "
                 "context, at, confidence) values (%s, %s, 'good', true, 'study', "
                 "now(), %s)"
             )

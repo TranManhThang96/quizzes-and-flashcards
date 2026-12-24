@@ -45,8 +45,8 @@ class ExamItem(Base):
     exam_id: Mapped[int] = mapped_column(
         ForeignKey("exams.id", ondelete="CASCADE"), primary_key=True
     )
-    item_id: Mapped[int] = mapped_column(
-        ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
     )
     position: Mapped[int] = mapped_column(Integer)
 
@@ -84,12 +84,12 @@ class AttemptAnswer(Base):
     attempt_id: Mapped[int] = mapped_column(
         ForeignKey("exam_attempts.id", ondelete="CASCADE"), primary_key=True
     )
-    item_id: Mapped[int] = mapped_column(
-        ForeignKey("items.id", ondelete="CASCADE"), primary_key=True
+    question_id: Mapped[int] = mapped_column(
+        ForeignKey("questions.id", ondelete="CASCADE"), primary_key=True
     )
     answer: Mapped[str | None] = mapped_column(JSONB, nullable=True)
     correct: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    # Copied from the item at submit time. Serving the live item would let a
+    # Copied from the question at submit time. Serving the live question would let a
     # later edit rewrite an old attempt's displayed answer.
     answer_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     explanation_text: Mapped[str | None] = mapped_column(Text, nullable=True)

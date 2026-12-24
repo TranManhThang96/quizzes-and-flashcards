@@ -23,7 +23,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     role: Mapped[str] = mapped_column(String(16), default="user", server_default="user")
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
-    daily_new_limit: Mapped[int] = mapped_column(default=10, server_default="10")
+    daily_minutes: Mapped[int] = mapped_column(default=15, server_default="15")
+    daily_new_concepts: Mapped[int] = mapped_column(default=5, server_default="5")
+    busy_minutes: Mapped[int] = mapped_column(default=5, server_default="5")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

@@ -11,11 +11,27 @@ from alembic.config import Config
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.content import content_hash, parse_content
-from app.main import create_app
-from app.models import Exam, ExamItem, GenerationJob, Item, Source, Topic, User
+from app.content import (
+    content_hash,
+    content_key,
+    default_mastery,
+    parse_content,
+    question_title,
+)
+from app.db import make_engine, make_sessionmaker
+from app.models import (
+    Concept,
+    Exam,
+    ExamItem,
+    GenerationJob,
+    Question,
+    Source,
+    Topic,
+    User,
+)
 from app.text import slugify
 from app.users import create_user
 
@@ -80,7 +96,26 @@ def settings() -> Settings:
 
 
 @pytest_asyncio.fixture
+async def sessionmaker(
+    settings: Settings,
+) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
+    engine = make_engine(settings.database_url)
+    yield make_sessionmaker(engine)
+    await engine.dispose()
+
+
+@pytest_asyncio.fixture
+async def db(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> AsyncIterator[AsyncSession]:
+    async with sessionmaker() as session:
+        yield session
+
+
+@pytest_asyncio.fixture
 async def app(settings: Settings, clean_db: None) -> AsyncIterator[FastAPI]:
+    from app.main import create_app
+
     application = create_app(settings)
     yield application
     await application.state.engine.dispose()
@@ -108,11 +143,13 @@ async def other_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest_asyncio.fixture
-async def make_user(app: FastAPI) -> Callable[..., Awaitable[User]]:
+async def make_user(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[User]]:
     async def _make(
         username: str = "alice", password: str = "correct-horse", role: str = "user"
     ) -> User:
-        async with app.state.sessionmaker() as session:
+        async with sessionmaker() as session:
             user = await create_user(
                 session, username=username, password=password, role=role
             )
@@ -163,9 +200,11 @@ async def user_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 
 @pytest_asyncio.fixture
-async def make_topic(app: FastAPI) -> Callable[..., Awaitable[Topic]]:
+async def make_topic(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[Topic]]:
     async def _make(name: str = "Topic") -> Topic:
-        async with app.state.sessionmaker() as session:
+        async with sessionmaker() as session:
             topic = Topic(name=name, slug=f"{slugify(name)}-{uuid4().hex[:8]}")
             session.add(topic)
             await session.commit()
@@ -175,19 +214,41 @@ async def make_topic(app: FastAPI) -> Callable[..., Awaitable[Topic]]:
 
 
 @pytest_asyncio.fixture
-async def make_item(app: FastAPI) -> Callable[..., Awaitable[Item]]:
+async def make_concept(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[Concept]]:
+    async def _make(
+        topic_id: int, *, title: str | None = None, summary: str = ""
+    ) -> Concept:
+        async with sessionmaker() as session:
+            concept = Concept(
+                topic_id=topic_id,
+                title=title or f"Khái niệm {uuid4().hex[:8]}",
+                summary=summary,
+            )
+            session.add(concept)
+            await session.commit()
+            return concept
+
+    return _make
+
+
+@pytest_asyncio.fixture
+async def make_question(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[Question]]:
     async def _make(
         topic_id: int,
         *,
-        kind: str = "flashcard",
+        concept_id: int | None = None,
+        format: str = "flashcard",
+        mastery_level: int | None = None,
         level: str = "easy",
         content: dict | None = None,
         status: str = "draft",
-    ) -> Item:
+    ) -> Question:
+        token = uuid4().hex[:8]
         if content is None:
-            # Unique per call: item content is unique per topic, so identical
-            # defaults would collide as soon as a test creates two items.
-            token = uuid4().hex[:8]
             content = {
                 "flashcard": {"front": f"Front {token}", "back": "Back"},
                 "vocab": {
@@ -197,43 +258,78 @@ async def make_item(app: FastAPI) -> Callable[..., Awaitable[Item]]:
                     "ipa": "",
                     "examples": [],
                 },
-                "question": {
-                    "type": "mcq",
+                "mcq": {
                     "prompt": f"2 + 2? ({token})",
                     "options": ["3", "4"],
                     "answer": "4",
                     "explanation": "Bốn",
                 },
-            }[kind]
-        parsed = parse_content(kind, content)
-        async with app.state.sessionmaker() as session:
-            item = Item(
+                "true_false": {
+                    "prompt": f"2 + 2 = 4? ({token})",
+                    "options": ["Đúng", "Sai"],
+                    "answer": "Đúng",
+                    "explanation": "",
+                },
+                "short_answer": {
+                    "prompt": f"Vì sao? ({token})",
+                    "reference_answer": "Vì lãi kép.",
+                    "key_points": ["Lãi trên gốc", "Lãi trên lãi"],
+                    "explanation": "",
+                },
+                "scenario": {
+                    "situation": f"Bạn vay tiền ({token}).",
+                    "prompt": "Số tiền phải trả?",
+                    "reference_answer": "121 triệu.",
+                    "key_points": ["Lãi kép"],
+                    "tradeoffs": ["Lãi đơn"],
+                    "explanation": "",
+                },
+            }[format]
+        parsed = parse_content(format, content)
+        async with sessionmaker() as session:
+            if concept_id is None:
+                concept = Concept(
+                    topic_id=topic_id,
+                    title=question_title(format, parsed.model_dump()),
+                    summary="",
+                )
+                session.add(concept)
+                await session.flush()
+                concept_id = concept.id
+            question = Question(
                 topic_id=topic_id,
-                kind=kind,
+                concept_id=concept_id,
+                format=format,
+                mastery_level=mastery_level or default_mastery(format),
                 level=level,
                 content=parsed.model_dump(),
-                content_hash=content_hash(kind, parsed),
+                content_hash=content_hash(format, parsed),
+                content_key=content_key(format, parsed),
                 status=status,
             )
-            session.add(item)
+            session.add(question)
             await session.commit()
-            return item
+            return question
 
     return _make
 
 
 @pytest_asyncio.fixture
-async def make_exam(app: FastAPI) -> Callable[..., Awaitable[Exam]]:
-    async def _make(*, title: str, user_id: int, items: list[int]) -> Exam:
-        async with app.state.sessionmaker() as session:
+async def make_exam(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[Exam]]:
+    async def _make(*, title: str, user_id: int, questions: list[int]) -> Exam:
+        async with sessionmaker() as session:
             exam = Exam(
                 title=title, status="published", build_config=[], created_by=user_id
             )
             session.add(exam)
             await session.flush()
-            for position, item_id in enumerate(items, start=1):
+            for position, question_id in enumerate(questions, start=1):
                 session.add(
-                    ExamItem(exam_id=exam.id, item_id=item_id, position=position)
+                    ExamItem(
+                        exam_id=exam.id, question_id=question_id, position=position
+                    )
                 )
             await session.commit()
             return exam
@@ -242,7 +338,9 @@ async def make_exam(app: FastAPI) -> Callable[..., Awaitable[Exam]]:
 
 
 @pytest_asyncio.fixture
-async def make_source(app: FastAPI) -> Callable[..., Awaitable[Source]]:
+async def make_source(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[Source]]:
     async def _make(
         *,
         text: str = "Lãi kép là lãi tính trên cả gốc lẫn lãi đã cộng dồn.",
@@ -250,7 +348,7 @@ async def make_source(app: FastAPI) -> Callable[..., Awaitable[Source]]:
         url: str | None = None,
         user_id: int | None = None,
     ) -> Source:
-        async with app.state.sessionmaker() as session:
+        async with sessionmaker() as session:
             if user_id is None:
                 # Nguồn luôn có người tạo; tạo user riêng để test không phụ
                 # thuộc vào việc đã đăng nhập hay chưa.
@@ -271,7 +369,9 @@ async def make_source(app: FastAPI) -> Callable[..., Awaitable[Source]]:
 
 
 @pytest_asyncio.fixture
-async def make_job(app: FastAPI) -> Callable[..., Awaitable[GenerationJob]]:
+async def make_job(
+    sessionmaker: async_sessionmaker[AsyncSession],
+) -> Callable[..., Awaitable[GenerationJob]]:
     async def _make(
         *,
         source_id: int,
@@ -279,7 +379,7 @@ async def make_job(app: FastAPI) -> Callable[..., Awaitable[GenerationJob]]:
         params: dict | None = None,
         status: str = "queued",
     ) -> GenerationJob:
-        async with app.state.sessionmaker() as session:
+        async with sessionmaker() as session:
             user = await create_user(
                 session,
                 username=f"job-{uuid4().hex[:8]}",
