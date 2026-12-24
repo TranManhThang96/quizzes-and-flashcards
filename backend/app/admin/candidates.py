@@ -1,4 +1,4 @@
-"""Duyệt candidate: sửa, bỏ và commit thành `items`."""
+"""Duyệt candidate: sửa, bỏ và commit thành `questions` (tạm mỗi candidate một concept)."""
 
 from typing import Any, Literal
 
@@ -8,16 +8,23 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.admin.items import ItemOut
+from app.admin.questions import QuestionOut, question_out
 from app.auth.deps import require_admin
 from app.clock import utcnow
 from app.config import Settings
-from app.content import Level, content_hash, parse_content
+from app.content import (
+    Level,
+    content_hash,
+    default_mastery,
+    legacy_format,
+    parse_content,
+    question_title,
+)
 from app.content import content_key as build_content_key
 from app.db import get_db
 from app.dedupe import find_matches
 from app.embeddings import EmbeddingError
-from app.models import GenerationCandidate, GenerationJob, Item
+from app.models import Concept, GenerationCandidate, GenerationJob, Question
 
 router = APIRouter(
     prefix="/api/admin/jobs", tags=["admin"], dependencies=[Depends(require_admin)]
@@ -27,11 +34,11 @@ CandidateStatus = Literal["pending", "saved", "discarded"]
 
 
 class SimilarOut(BaseModel):
-    item_id: int
+    question_id: int
     topic_id: int
     topic_name: str
     level: str
-    kind: str
+    format: str
     title: str
     status: str
     similarity: float
@@ -76,18 +83,18 @@ class CommitIn(BaseModel):
 class SkippedOut(BaseModel):
     candidate_id: int
     reason: str
-    item_id: int | None = None
+    question_id: int | None = None
 
 
 class CommitOut(BaseModel):
     saved: int
     skipped: list[SkippedOut]
-    items: list[ItemOut]
+    items: list[QuestionOut]
 
 
-def _validated(kind: str, raw: dict[str, Any]) -> Any:
+def _validated(format_: str, raw: dict[str, Any]) -> Any:
     try:
-        return parse_content(kind, raw)
+        return parse_content(format_, raw)
     except ValidationError as exc:
         raise HTTPException(
             status_code=422,
@@ -125,9 +132,10 @@ async def _annotate(
     job: GenerationJob,
     settings: Settings,
 ) -> None:
+    format_ = legacy_format(candidate.kind, candidate.content)
     matches = await find_matches(
         db,
-        kind=candidate.kind,
+        format=format_,
         topic_id=job.topic_id,
         key=candidate.content_key,
         content_hash_value=candidate.content_hash,
@@ -177,10 +185,14 @@ async def patch_candidate(
     if body.level is not None:
         candidate.level = body.level
     if body.content is not None:
-        parsed = _validated(candidate.kind, body.content)
-        candidate.content = parsed.model_dump()
-        candidate.content_key = build_content_key(candidate.kind, parsed)
-        candidate.content_hash = content_hash(candidate.kind, parsed)
+        format_ = legacy_format(candidate.kind, body.content)
+        parsed = _validated(format_, body.content)
+        stored = parsed.model_dump()
+        if candidate.kind == "question":
+            stored["type"] = body.content.get("type", "mcq")
+        candidate.content = stored
+        candidate.content_key = build_content_key(format_, parsed)
+        candidate.content_hash = content_hash(format_, parsed)
         candidate.embedding = await _embedding_or_none(request, [candidate.content_key])
     await _annotate(db, candidate, job=job, settings=request.app.state.settings)
     await db.commit()
@@ -225,7 +237,7 @@ async def commit(
     }
     saved = 0
     skipped: list[SkippedOut] = []
-    created: list[Item] = []
+    created: list[tuple[Question, str]] = []
 
     for entry in body.items:
         candidate = candidates.get(entry.candidate_id)
@@ -240,18 +252,23 @@ async def commit(
             continue
         if candidate.status == "saved":
             continue
+        if candidate.status != "pending":
+            skipped.append(SkippedOut(candidate_id=candidate.id, reason="missing"))
+            continue
 
-        parsed = _validated(candidate.kind, entry.content or candidate.content)
+        raw_content = entry.content or candidate.content
+        format_ = legacy_format(candidate.kind, raw_content)
+        parsed = _validated(format_, raw_content)
         level = entry.level or candidate.level
-        key = build_content_key(candidate.kind, parsed)
-        digest = content_hash(candidate.kind, parsed)
+        key = build_content_key(format_, parsed)
+        digest = content_hash(format_, parsed)
         vector = candidate.embedding
         if entry.content is not None:
             vector = await _embedding_or_none(request, [key])
 
         matches = await find_matches(
             db,
-            kind=candidate.kind,
+            format=format_,
             topic_id=job.topic_id,
             key=key,
             content_hash_value=digest,
@@ -265,7 +282,7 @@ async def commit(
                 SkippedOut(
                     candidate_id=candidate.id,
                     reason="duplicate",
-                    item_id=blocking[0].item_id,
+                    question_id=blocking[0].question_id,
                 )
             )
             continue
@@ -274,18 +291,24 @@ async def commit(
             raise HTTPException(
                 status_code=422,
                 detail={
-                    "message": "Similar items found",
+                    "message": "Similar questions found",
                     "candidate_id": candidate.id,
                     "matches": [match.as_dict() for match in warnings],
                 },
             )
 
+        concept_title = question_title(format_, parsed.model_dump())
+        concept = Concept(topic_id=job.topic_id, title=concept_title, summary="")
+        db.add(concept)
+        await db.flush()
         statement = (
-            pg_insert(Item)
+            pg_insert(Question)
             .values(
                 topic_id=job.topic_id,
+                concept_id=concept.id,
+                format=format_,
+                mastery_level=default_mastery(format_),
                 level=level,
-                kind=candidate.kind,
                 content=parsed.model_dump(),
                 status="published" if body.publish else "draft",
                 source_id=job.source_id,
@@ -294,23 +317,25 @@ async def commit(
                 embedding=vector,
             )
             .on_conflict_do_nothing(index_elements=["topic_id", "content_hash"])
-            .returning(Item)
+            .returning(Question)
         )
-        item = (await db.execute(statement)).scalar_one_or_none()
-        if item is None:
+        question = (await db.execute(statement)).scalar_one_or_none()
+        if question is None:
+            # Exact duplicate inside the topic: drop the concept we just made.
+            await db.delete(concept)
             candidate.status = "discarded"
             skipped.append(SkippedOut(candidate_id=candidate.id, reason="duplicate"))
             continue
         candidate.status = "saved"
         saved += 1
-        created.append(item)
+        created.append((question, concept_title))
 
     job.reviewed_at = job.reviewed_at or utcnow()
     await db.commit()
-    for item in created:
-        await db.refresh(item)
+    for question, _ in created:
+        await db.refresh(question)
     return CommitOut(
         saved=saved,
         skipped=skipped,
-        items=[ItemOut.model_validate(item) for item in created],
+        items=[question_out(question, title) for question, title in created],
     )

@@ -9,7 +9,7 @@ from openai.types.chat import ChatCompletionMessageParam
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.content import parse_content
+from app.content import legacy_format, parse_content
 
 # Một hàm nhận messages kiểu OpenAI và trả về dict đã parse. Test dùng hàm giả.
 JsonLlm = Callable[[list[ChatCompletionMessageParam]], Awaitable[dict[str, Any]]]
@@ -163,17 +163,22 @@ def validate_response(
             errors.append(f"items[{index}].content phải là object")
             continue
         try:
-            parsed = parse_content(kind, content)
-        except ValidationError as exc:
-            errors.append(
-                f"items[{index}].content sai schema: {exc.errors()[0]['msg']}"
+            format_ = legacy_format(kind, content)
+            parsed = parse_content(format_, content)
+        except (ValidationError, ValueError) as exc:
+            message = (
+                exc.errors()[0]["msg"] if isinstance(exc, ValidationError) else str(exc)
             )
+            errors.append(f"items[{index}].content sai schema: {message}")
             continue
         if seen[level] >= counts[level]:
             # Vượt số lượng yêu cầu: bỏ qua, không phải lỗi.
             continue
         seen[level] += 1
-        accepted.append({"level": level, "content": parsed.model_dump()})
+        stored = parsed.model_dump()
+        if kind == "question":
+            stored["type"] = content.get("type", "mcq")
+        accepted.append({"level": level, "content": stored})
     if errors:
         raise LlmOutputError("; ".join(errors[:5]))
     if not accepted:

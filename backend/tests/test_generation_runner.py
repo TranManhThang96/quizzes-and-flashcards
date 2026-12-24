@@ -3,7 +3,7 @@ import asyncio
 from sqlalchemy import select
 
 from app.generation_runner import GenerationRunner
-from app.models import GenerationCandidate, GenerationJob, Item
+from app.models import GenerationCandidate, GenerationJob, Question
 from tests.fake_llm import FakeLlm, batch, flashcard
 
 
@@ -44,7 +44,7 @@ async def test_runner_completes_a_job_without_creating_items(
         candidates = list(
             (await session.execute(select(GenerationCandidate))).scalars()
         )
-        items = list((await session.execute(select(Item))).scalars())
+        items = list((await session.execute(select(Question))).scalars())
     assert stored is not None
     assert stored.status == "succeeded"
     assert stored.finished_at is not None

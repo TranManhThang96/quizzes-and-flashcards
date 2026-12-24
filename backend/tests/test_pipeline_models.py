@@ -4,16 +4,16 @@ from sqlalchemy.exc import IntegrityError
 from app.models import Source
 
 
-async def test_a_source_cannot_be_deleted_while_an_item_references_it(
-    app, make_topic, make_item, make_source
+async def test_a_source_cannot_be_deleted_while_a_question_references_it(
+    app, make_topic, make_question, make_source
 ):
     topic = await make_topic("Tài chính")
     source = await make_source()
-    item = await make_item(topic.id, content={"front": "a", "back": "b"})
+    question = await make_question(topic.id, content={"front": "a", "back": "b"})
 
     async with app.state.sessionmaker() as session:
-        item_row = await session.get(type(item), item.id)
-        item_row.source_id = source.id
+        question_row = await session.get(type(question), question.id)
+        question_row.source_id = source.id
         await session.commit()
 
         with pytest.raises(IntegrityError):

@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.chunking import chunk_text, plan_chunks
 from app.config import Settings
-from app.content import Level, content_hash, parse_content
+from app.content import Level, content_hash, legacy_format, parse_content
 from app.content import content_key as build_content_key
 from app.dedupe import find_matches
 from app.embeddings import EmbeddingError, Embeddings
@@ -67,16 +67,20 @@ async def _insert_candidate(
     Trùng được xử lý ở tầng DB nên một job bị reclaim giữa đường chạy lại chunk
     đầu vẫn không nhân đôi candidate.
     """
-    parsed = parse_content(kind, content)
+    format_ = legacy_format(kind, content)
+    parsed = parse_content(format_, content)
+    stored = parsed.model_dump()
+    if kind == "question":
+        stored["type"] = content.get("type", "mcq")
     statement = (
         pg_insert(GenerationCandidate)
         .values(
             job_id=job_id,
             level=level,
             kind=kind,
-            content=parsed.model_dump(),
-            content_key=build_content_key(kind, parsed),
-            content_hash=content_hash(kind, parsed),
+            content=stored,
+            content_key=build_content_key(format_, parsed),
+            content_hash=content_hash(format_, parsed),
         )
         .on_conflict_do_nothing(index_elements=["job_id", "content_hash"])
         .returning(GenerationCandidate.id)
@@ -116,9 +120,10 @@ async def annotate_candidates(
             log.warning("Bỏ qua so khớp ngữ nghĩa: %s", exc)
 
     for candidate in candidates:
+        format_ = legacy_format(candidate.kind, candidate.content)
         matches = await find_matches(
             session,
-            kind=candidate.kind,
+            format=format_,
             topic_id=job.topic_id,
             key=candidate.content_key,
             content_hash_value=candidate.content_hash,

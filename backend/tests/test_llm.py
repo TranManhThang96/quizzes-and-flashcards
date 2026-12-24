@@ -55,6 +55,39 @@ def test_a_non_string_level_is_an_output_error_not_a_type_error():
         validate_response("flashcard", data, COUNTS)
 
 
+def test_question_candidate_keeps_type_in_stored_content():
+    data = batch(
+        {
+            "level": "easy",
+            "content": {
+                "type": "true_false",
+                "prompt": "Trời xanh?",
+                "options": ["Đúng", "Sai"],
+                "answer": "Đúng",
+                "explanation": "",
+            },
+        }
+    )
+    [entry] = validate_response("question", data, COUNTS)
+    assert entry["content"]["type"] == "true_false"
+    with pytest.raises(LlmOutputError):
+        validate_response(
+            "question",
+            batch(
+                {
+                    "level": "easy",
+                    "content": {
+                        "type": "true_false",
+                        "prompt": "p",
+                        "options": ["a"],
+                        "answer": "a",
+                    },
+                }
+            ),
+            COUNTS,
+        )
+
+
 def test_missing_items_key_is_an_error():
     with pytest.raises(LlmOutputError):
         validate_response("flashcard", {"results": []}, COUNTS)

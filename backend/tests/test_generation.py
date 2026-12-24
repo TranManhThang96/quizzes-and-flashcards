@@ -3,7 +3,7 @@ from sqlalchemy import select
 
 from app.clock import utcnow
 from app.generation import GenerationError, run_job
-from app.models import GenerationCandidate, GenerationJob, Item
+from app.models import GenerationCandidate, GenerationJob, Question
 from tests.fake_embeddings import FakeEmbeddings
 from tests.fake_llm import FakeLlm, batch, flashcard
 
@@ -33,9 +33,9 @@ async def _candidates(app):
         )
 
 
-async def _items(app):
+async def _questions(app):
     async with app.state.sessionmaker() as session:
-        return list((await session.execute(select(Item))).scalars())
+        return list((await session.execute(select(Question))).scalars())
 
 
 async def test_generation_writes_candidates_not_items(
@@ -64,7 +64,7 @@ async def test_generation_writes_candidates_not_items(
     assert {candidate.status for candidate in candidates} == {"pending"}
     assert {candidate.level for candidate in candidates} == {"easy"}
     assert {candidate.kind for candidate in candidates} == {"flashcard"}
-    assert await _items(app) == []
+    assert await _questions(app) == []
 
 
 async def test_rerunning_the_same_job_does_not_duplicate_candidates(
@@ -91,16 +91,16 @@ async def test_rerunning_the_same_job_does_not_duplicate_candidates(
 
 
 async def test_existing_content_becomes_a_blocking_candidate(
-    app, make_topic, make_source, make_job, make_item
+    app, make_topic, make_source, make_job, make_question
 ):
     topic = await make_topic("Tài chính")
     source = await make_source()
-    await make_item(
+    await make_question(
         topic.id,
         content={"front": "Lãi kép là gì?", "back": "cũ"},
         status="published",
     )
-    await make_item(
+    await make_question(
         topic.id,
         content={"front": "Lạm phát là gì?", "back": "cũ"},
         status="archived",
@@ -126,8 +126,8 @@ async def test_existing_content_becomes_a_blocking_candidate(
     candidates = await _candidates(app)
     assert len(candidates) == 3
     assert sum(candidate.blocking for candidate in candidates) == 2
-    # The two seeded items are the only rows: generation wrote candidates only.
-    assert len(await _items(app)) == 2
+    # The two seeded questions are the only rows: generation wrote candidates only.
+    assert len(await _questions(app)) == 2
 
 
 async def test_counts_are_distributed_across_chunks(
@@ -220,3 +220,23 @@ async def test_invalid_params_fail_the_job_before_calling_the_llm(
         await _run(app, job.id, llm)
 
     assert llm.calls == []
+
+
+QUESTION = {
+    "type": "mcq",
+    "prompt": "2 + 2 bằng mấy?",
+    "options": ["3", "4", "5"],
+    "answer": "4",
+    "explanation": "Số học cơ bản.",
+}
+
+
+async def test_question_candidates_keep_type_for_step_4(
+    app, make_topic, make_source, make_job
+):
+    from app.llm import validate_response
+
+    data = {"items": [{"level": "easy", "content": QUESTION}]}
+    accepted = validate_response("question", data, {"easy": 1})
+    assert accepted[0]["content"]["type"] == "mcq"
+    assert "type" not in accepted[0]["content"]["options"]

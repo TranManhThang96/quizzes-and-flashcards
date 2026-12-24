@@ -24,7 +24,7 @@ async def backfill_embeddings(settings: Settings, limit: int) -> int:
     from sqlalchemy import select
 
     from app.embeddings import EmbeddingError, OpenAiEmbeddings
-    from app.models import Item
+    from app.models import Question
 
     if not settings.embedding_model:
         print("QUIZZ_EMBEDDING_MODEL chưa đặt", file=sys.stderr)
@@ -33,26 +33,30 @@ async def backfill_embeddings(settings: Settings, limit: int) -> int:
     engine = make_engine(settings.database_url)
     try:
         async with make_sessionmaker(engine)() as session:
-            items = list(
+            questions = list(
                 (
                     await session.execute(
-                        select(Item).where(Item.embedding.is_(None)).limit(limit)
+                        select(Question)
+                        .where(Question.embedding.is_(None))
+                        .limit(limit)
                     )
                 ).scalars()
             )
-            for start in range(0, len(items), 64):
-                batch = items[start : start + 64]
+            for start in range(0, len(questions), 64):
+                batch = questions[start : start + 64]
                 try:
-                    vectors = await embedder.embed([item.content_key for item in batch])
+                    vectors = await embedder.embed(
+                        [question.content_key for question in batch]
+                    )
                 except EmbeddingError as exc:
                     print(f"Backfill dừng: {exc}", file=sys.stderr)
                     return 1
-                for item, vector in zip(batch, vectors, strict=True):
-                    item.embedding = vector
+                for question, vector in zip(batch, vectors, strict=True):
+                    question.embedding = vector
             await session.commit()
     finally:
         await engine.dispose()
-    print(f"Đã tính embedding cho {len(items)} item")
+    print(f"Đã tính embedding cho {len(questions)} câu")
     return 0
 
 
