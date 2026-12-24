@@ -49,12 +49,16 @@ lần để cài `pgvector` và `pg_trgm`.
 | **Câu sai** (`/review-wrong`) | các câu từng trả lời sai và đã đến hạn (sai quay lại từ ngày hôm sau) |
 | **Đề** (`/exams`) | hai tab **Có thể làm** (điểm cao nhất, số lần làm) và **Lịch sử** (mở lại bài đã nộp) |
 | **Từ vựng** (`/vocab`) | tìm từ (debounce 300ms), lọc chủ đề/level, bấm một từ để mở chi tiết + phát âm. Tìm khớp nguyên văn trên headword và **phân biệt dấu**: gõ `kiên`, không phải `kien`; không tìm trong nghĩa |
-| **Thống kê** (`/stats`) | 7/30 ngày: lượt ôn, độ chính xác, chuỗi, đến hạn; biểu đồ cột + đường độ chính xác; heatmap 12 tuần; tiến độ chủ đề |
+| **Kiến thức** (`/insights`) | 30 ngày gần nhất: độ chính xác, độ tự tin và nhận định theo từng chủ đề; danh sách **Điểm mù** (câu bạn rất tự tin nhưng trả lời sai); bên dưới là biểu đồ lượt ôn, heatmap 12 tuần, tiến độ chủ đề (7/30 ngày) |
 
-Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Thống kê**. Tab Ôn hiện badge đỏ khi có câu sai đang chờ.
+Thanh dưới có 5 tab: **Hôm nay, Ôn, Đề, Từ vựng, Kiến thức**. Tab Ôn hiện badge đỏ khi có câu sai đang chờ.
 
 ### Một lượt ôn
 
+- **Độ tự tin (bắt buộc)**: với mọi thẻ, chọn trước khi xem đáp án hoặc chọn đáp án: **Không biết**
+  (phím `A`), **Đoán** (`S`), **Khá chắc chắn** (`D`), **Hoàn toàn chắc chắn** (`F`). Chưa chọn thì
+  thẻ không lật và các đáp án bị khoá. Độ tự tin không đổi lịch ôn; nó chỉ dùng để tìm **điểm mù**
+  ở trang Kiến thức. Làm đề kiểm tra không hỏi độ tự tin.
 - **Thẻ / từ vựng**: chạm vào thẻ (hoặc `Space`/`Enter`) để lật, rồi chọn một trong bốn mức —
   **Lại** (phím 1), **Khó** (2), **Được** (3), **Dễ** (4). Mức quyết định lần gặp sau theo
   FSRS: câu mới Lại/Khó → 1 ngày, Được → 2 ngày, Dễ → khoảng 8 ngày; nhớ tốt thì khoảng

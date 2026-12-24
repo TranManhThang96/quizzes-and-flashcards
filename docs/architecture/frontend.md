@@ -97,7 +97,7 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 | Route | Màn |
 |---|---|
 | `/login` | Đăng nhập |
-| `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/stats` | Khu người dùng, thanh điều hướng dưới 5 mục có icon (Hôm nay, Ôn, Đề, Từ vựng, Thống kê). `/review-wrong` vào từ segmented "Câu sai" ở màn Ôn hoặc card ở Hôm nay |
+| `/`, `/study`, `/review-wrong`, `/exams`, `/exams/:id`, `/vocab`, `/insights` | Khu người dùng, thanh điều hướng dưới 5 mục có icon (Hôm nay, Ôn, Đề, Từ vựng, Kiến thức). `/review-wrong` vào từ segmented "Câu sai" ở màn Ôn hoặc card ở Hôm nay. `/stats` đã bị thay bằng `/insights` |
 | `/admin`, `/admin/sources`, `/admin/drafts`, `/admin/items`, `/admin/topics`, `/admin/exams`, `/admin/users` | Khu quản trị: sidebar 240px + topbar 56px; dưới 1024px sidebar thành drawer, bảng cuộn ngang |
 
 `RequireAuth` gác toàn bộ trừ `/login`; `RequireAdmin` chỉ ẩn giao diện, server mới chặn `/api/admin/*`.
@@ -107,10 +107,10 @@ Chuyển động tắt theo `prefers-reduced-motion`; focus dùng `:focus-visibl
 - Shell `UserLayout`: khung `max-w-[520px]`, header dính trên (ẩn ở `/study`), tab bar dưới cố định. Mỗi tab là một route lazy.
 - `AppHeader`: lời chào theo giờ, chip chuỗi ngày (`/api/stats`), `ThemeToggle`, menu tài khoản (link Quản trị, Đăng xuất).
 - Hôm nay: `progressOf({due, fresh, done})` + `weekDays(today, reviews)` trong `lib/dashboard.ts`; ring, dải 7 ngày, 3 KPI, tiến độ chủ đề, card câu sai và đề gần nhất.
-- Ôn: `StudySession` giữ một `POST /api/review/answer` mỗi thẻ, khoá nút khi đang gửi; phím `1–4`, `Space`, `→`; swipe trái/phải trên thẻ đã lật; `summarizeSession` trong `lib/studySummary.ts` cho tóm tắt cuối phiên.
+- Ôn: `StudySession` giữ một `POST /api/review/answer` mỗi thẻ (kèm `confidence`), khoá nút khi đang gửi. Mỗi thẻ hiện `ConfidencePicker` (4 mức; phím `A`/`S`/`D`/`F` = 1–4, vì `1–4` dùng để chấm) và thẻ lật / lựa chọn đáp án bị khoá tới khi chọn xong; chọn rồi mới có `Space`, `1–4` chấm, `→` bỏ qua, swipe trái/phải trên thẻ đã lật. `lib/confidence.ts` giữ bảng mức và phím; `summarizeSession` trong `lib/studySummary.ts` cho tóm tắt cuối phiên.
 - Đề: danh sách có `best_score`/`attempt_count`; runner có drawer danh sách câu và confirm nộp; kết quả có ring điểm, chip đúng/sai/bỏ trống và filter "Sai". `?attempt=<id>` mở lại bài đã nộp.
 - Từ vựng: `/api/vocab` + debounce 300ms, chip topic/level, tải thêm theo `offset`, bottom sheet chi tiết (ví dụ, phát âm).
-- Thống kê: `/api/stats/series` (7/30 ngày), `fillDays`/`heatmapWeeks`/`accuracyLine` trong `lib/stats.ts`, `BarChart` và `Heatmap` SVG thuần.
+- Kiến thức (`/insights`): `GET /api/insights/knowledge` cho bảng chủ đề (chính xác, độ tự tin, nhận định, 30 ngày) và danh sách Điểm mù; bên dưới giữ phần hoạt động cũ (`/api/stats/series` 7/30 ngày, `fillDays`/`heatmapWeeks`/`accuracyLine` trong `lib/stats.ts`, `BarChart`, `Heatmap`). `lib/insights.ts` làm tròn xuống khi hiển thị để 74,99% không hiện thành 75%.
 
 Endpoint app đọc thêm từ Plan B/C: `GET /api/vocab`, `GET /api/attempts`, `GET /api/attempts/{id}`, `GET /api/stats/series`; `GET /api/exams` trả thêm `best_score`, `attempt_count`, `last_attempt_id`. `web/scripts/check-contract.mjs` giữ danh sách này.
 

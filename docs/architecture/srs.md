@@ -38,3 +38,25 @@ Migration `0009` replay toàn bộ `review_logs` theo thời gian qua FSRS (fuzz
 dựng lại `review_states`; dòng không có log giữ `due_at` và bắt đầu như câu mới ở lượt
 ôn kế tiếp. Migration không import `app.*`. Backup trước khi upgrade: downgrade chỉ
 khôi phục cột SM-2 với giá trị xấp xỉ (`ease = 2.5`).
+
+## Độ tự tin và điểm mù
+
+Mỗi lượt ôn (`study`, `wrong_queue`) ghi thêm `review_logs.confidence`: 1 Không biết, 2 Đoán,
+3 Khá chắc chắn, 4 Hoàn toàn chắc chắn. API từ chối (422) lượt ôn thiếu giá trị này. Đề kiểm
+tra chưa hỏi độ tự tin nên log `exam` và log cũ trước migration `0010` có `confidence = NULL`.
+**Độ tự tin không ảnh hưởng lịch**: `schedule()` không nhận tham số này.
+
+`backend/app/insights.py` tính từ `review_logs` trong 30 ngày gần nhất
+(`INSIGHTS_WINDOW_DAYS`):
+
+- **Chính xác** của chủ đề = tỷ lệ `correct = true` trong số log có `confidence`.
+- **Độ tự tin** = trung bình confidence quy đổi `1 → 0`, `2 → 35`, `3 → 70`, `4 → 95`.
+- **Nhận định**: chính xác ≥ 75% và tự tin ≥ 70 → Tương đối vững; chính xác ≥ 75%, tự tin < 70
+  → Thiếu tự tin; chính xác < 75%, tự tin ≥ 70 → Có dấu hiệu hiểu sai; còn lại Cần củng cố;
+  chưa có lượt nào có độ tự tin → Đang học.
+- **Điểm mù**: câu có log `confidence >= 3` và `correct = false`; nhóm theo câu hỏi (bước 3 sẽ
+  nhóm theo concept), sắp theo số lần giảm dần rồi gần nhất; câu đã lưu trữ không hiện.
+
+Cửa sổ tính từ `now - 30 ngày` (log đúng 30 ngày + 1 phút trước bị loại). Endpoint:
+`GET /api/insights/knowledge`.
+

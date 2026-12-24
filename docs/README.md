@@ -39,3 +39,4 @@ Thư mục nào chưa có thì tạo khi có tài liệu đầu tiên.
 - [Plan 7: app học](plans/2026-11-16-study-app.md)
 - [Thứ tự thực thi còn lại](plans/2026-11-16-remaining-work.md)
 - [Plan 8: bước 1, SM-2 → FSRS](plans/2026-12-23-fsrs-scheduler.md)
+- [Plan 9: bước 2, Confidence + Blind Spots](plans/2026-12-23-confidence-blind-spots.md)
