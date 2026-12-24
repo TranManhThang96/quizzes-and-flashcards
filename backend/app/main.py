@@ -17,7 +17,9 @@ from app.auth.router import router as auth_router
 from app.config import Settings
 from app.db import get_db, make_engine, make_sessionmaker
 from app.user.exams import router as user_exams_router
+from app.user.library import router as user_library_router
 from app.user.study import router as user_study_router
+from app.user.topics import router as user_topics_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -57,5 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin_exams_router)
     app.include_router(admin_overview_router)
     app.include_router(user_exams_router)
+    app.include_router(user_library_router)
+    app.include_router(user_topics_router)
     app.include_router(user_study_router)
     return app

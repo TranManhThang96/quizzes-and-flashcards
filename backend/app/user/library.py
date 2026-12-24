@@ -15,12 +15,12 @@ from app.config import Settings
 from app.content import Level
 from app.db import get_db
 from app.models import (
+    Attempt,
     AttemptAnswer,
     Exam,
     ExamAttempt,
     ExamItem,
-    Item,
-    ReviewLog,
+    Question,
     ReviewState,
     Topic,
     User,
@@ -30,7 +30,7 @@ router = APIRouter(prefix="/api", tags=["library"])
 
 
 class VocabItem(BaseModel):
-    item_id: int
+    question_id: int
     topic_id: int
     topic_name: str
     level: str
@@ -52,19 +52,19 @@ async def vocab(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> VocabPage:
-    filters = [Item.kind == "vocab", Item.status == "published"]
+    filters = [Question.format == "vocab", Question.status == "published"]
     if q:
-        filters.append(Item.content["word"].astext.ilike(f"%{q.strip()}%"))
+        filters.append(Question.content["word"].astext.ilike(f"%{q.strip()}%"))
     if topic_id is not None:
-        filters.append(Item.topic_id == topic_id)
+        filters.append(Question.topic_id == topic_id)
     if level is not None:
-        filters.append(Item.level == level)
-    total = await db.scalar(select(func.count()).select_from(Item).where(*filters))
+        filters.append(Question.level == level)
+    total = await db.scalar(select(func.count()).select_from(Question).where(*filters))
     rows = await db.execute(
-        select(Item, Topic.name)
-        .join(Topic, Topic.id == Item.topic_id)
+        select(Question, Topic.name)
+        .join(Topic, Topic.id == Question.topic_id)
         .where(*filters)
-        .order_by(Item.content["word"].astext, Item.id)
+        .order_by(Question.content["word"].astext, Question.id)
         .limit(limit)
         .offset(offset)
     )
@@ -72,13 +72,13 @@ async def vocab(
         total=total or 0,
         items=[
             VocabItem(
-                item_id=item.id,
-                topic_id=item.topic_id,
+                question_id=question.id,
+                topic_id=question.topic_id,
                 topic_name=name,
-                level=item.level,
-                content=item.content,
+                level=question.level,
+                content=question.content,
             )
-            for item, name in rows
+            for question, name in rows
         ],
     )
 
@@ -177,14 +177,18 @@ async def series(
     start = today - timedelta(days=days - 1)
 
     async def points(since: datetime, span: int) -> list[DayPoint]:
-        day = func.date_trunc("day", func.timezone(settings.app_timezone, ReviewLog.at))
+        day = func.date_trunc("day", func.timezone(settings.app_timezone, Attempt.at))
         rows = await db.execute(
             select(
                 day.label("day"),
                 func.count().label("reviews"),
-                func.count().filter(ReviewLog.correct.is_(True)).label("correct"),
+                func.count().filter(Attempt.correct.is_(True)).label("correct"),
             )
-            .where(ReviewLog.user_id == user.id, ReviewLog.at >= since)
+            .where(
+                Attempt.user_id == user.id,
+                Attempt.at >= since,
+                Attempt.correct.is_not(None),
+            )
             .group_by("day")
             .order_by("day")
         )
@@ -202,34 +206,36 @@ async def series(
         select(
             Topic.id,
             Topic.name,
-            func.count(Item.id).filter(Item.status == "published").label("published"),
+            func.count(Question.id)
+            .filter(Question.status == "published")
+            .label("published"),
         )
-        .join(Item, Item.topic_id == Topic.id, isouter=True)
+        .join(Question, Question.topic_id == Topic.id, isouter=True)
         .group_by(Topic.id, Topic.name)
         .order_by(Topic.name)
     )
     seen_rows = await db.execute(
         select(
-            Item.topic_id,
-            func.count(ReviewState.item_id).label("seen"),
-            func.count(ReviewState.item_id)
+            Question.topic_id,
+            func.count(ReviewState.question_id).label("seen"),
+            func.count(ReviewState.question_id)
             .filter(ReviewState.due_at <= now)
             .label("due"),
         )
-        .join(ReviewState, ReviewState.item_id == Item.id)
-        .where(ReviewState.user_id == user.id, Item.status == "published")
-        .group_by(Item.topic_id)
+        .join(ReviewState, ReviewState.question_id == Question.id)
+        .where(ReviewState.user_id == user.id, Question.status == "published")
+        .group_by(Question.topic_id)
     )
     seen = {row.topic_id: (row.seen, row.due) for row in seen_rows}
     accuracy_rows = await db.execute(
         select(
-            Item.topic_id,
+            Question.topic_id,
             func.count().label("total"),
-            func.count().filter(ReviewLog.correct.is_(True)).label("correct"),
+            func.count().filter(Attempt.correct.is_(True)).label("correct"),
         )
-        .join(ReviewLog, ReviewLog.item_id == Item.id)
-        .where(ReviewLog.user_id == user.id)
-        .group_by(Item.topic_id)
+        .join(Attempt, Attempt.question_id == Question.id)
+        .where(Attempt.user_id == user.id, Attempt.correct.is_not(None))
+        .group_by(Question.topic_id)
     )
     accuracy = {
         row.topic_id: (row.correct / row.total if row.total else 0.0)
