@@ -1,6 +1,7 @@
 # Personal Knowledge Trainer: thiết kế mở rộng concept-centric
 
-Ngày: 2026-12-23. Trạng thái: chờ chủ dự án duyệt bản viết.
+Ngày: 2026-12-23. Trạng thái: đã sửa theo review 2026-12-23 (FSRS không learning steps,
+AI chỉ gợi ý grade, chia 6 bước triển khai, hoãn báo cáo tuần).
 Nguồn yêu cầu: `task2.md` (2026-12-23).
 Thay thế các phần liên quan của
 [spec 2026-11-02](2026-11-02-quizzes-and-flashcards-design.md) (mục 2, 6, 7, 8, 9, 11)
@@ -26,16 +27,17 @@ Nâng app từ luyện trắc nghiệm/flashcard thành **Personal Knowledge Tra
 Tiêu chí thành công:
 
 - Admin tạo concept và câu hỏi tay ở cả 6 định dạng, sửa đáp án tham chiếu/key points,
-  duyệt candidate AI theo nhóm concept; một job AI sinh nhiều dạng câu cho cùng concept.
+  duyệt candidate AI theo nhóm concept; một job AI sinh nhiều dạng câu cho cùng concept;
+  nút **Paste & Generate** tạo job từ văn bản dán với preset mặc định.
 - Người học thấy kế hoạch ngày (ước tính phút, số câu, số concept mới), chọn độ tự tin
-  trước khi lật đáp án / chọn đáp án / nhập câu trả lời; câu tự luận/tình huống được AI
-  chấm theo rubric, LLM lỗi thì tự chấm được sau khi xem đáp án.
+  trước khi lật đáp án / chọn đáp án / nhập câu trả lời; câu tự luận/tình huống luôn kết
+  thúc bằng việc người học xác nhận grade: AI (nếu chạy được) chấm rubric và gợi ý grade,
+  LLM lỗi thì người học tự chấm sau khi xem đáp án tham chiếu.
 - Lịch ôn chạy FSRS theo từng câu hỏi; kiểm tra chéo chuyển lên câu mức cao hơn khi đã
   vững mức thấp; giới hạn phút/ngày và concept mới/ngày được thực thi ở server.
-- Dashboard có Blind Spots, độ chính xác/độ tự tin theo chủ đề và báo cáo tuần có gợi ý
-  theo luật.
-- `make check`, `make test`, `make e2e` (các flow liên quan) xanh; OpenAPI và docs cập nhật
-  trong cùng commit triển khai.
+- Dashboard có Blind Spots và độ chính xác/độ tự tin theo chủ đề trong 30 ngày gần nhất.
+- Mỗi bước ở mục 14 deploy riêng và dùng được ngay; `make check`, `make test`, `make e2e`
+  (các flow liên quan) xanh; OpenAPI và docs cập nhật trong cùng commit triển khai.
 
 ## 2. Quyết định đã chốt
 
@@ -46,17 +48,18 @@ Tiêu chí thành công:
 | Khung công nghệ | Giữ FastAPI + SQLAlchemy async + Alembic + PostgreSQL/pgvector + React/Vite/PWA + Docker Compose |
 | Migration dữ liệu cũ | Mỗi item cũ thành một concept riêng; admin gom sau |
 | Hai trục cấp độ | Giữ `level` (độ khó easy..expert) và thêm `mastery_level` 1..5 (đợt này dùng 1..4) |
-| Lịch sử trả lời | Một bảng `attempts` thay `review_logs`; `ai_evaluations` append-only cho rubric/ghi đè |
-| FSRS | Thư viện chính thức `fsrs` (open-spaced-repetition, pin phiên bản 6.3.4); wrapper `schedule()` |
-| Migration tiến độ | Replay attempts theo thời gian qua FSRS để dựng lại `review_states` |
-| Độ tự tin | Bắt buộc trước khi xem đáp án với mọi lượt ôn/đề; 4 mức |
-| Chấm tự luận | AI chấm rubric theo đáp án tham chiếu + key points; lỗi thì fallback tự chấm; sửa kết quả được |
+| Lịch sử trả lời | Một bảng `attempts` thay `review_logs`; `ai_evaluations` append-only lưu rubric AI và điểm người học sửa khi xác nhận |
+| FSRS | Thư viện chính thức `fsrs` (open-spaced-repetition, pin phiên bản 6.3.4); wrapper `schedule()`; `learning_steps=()`, `relearning_steps=()`: mỗi câu tối đa một lượt/ngày, Again → 1 ngày |
+| Migration tiến độ | Làm ở bước 1 trên bảng `items` cũ: replay `review_logs` qua FSRS, fuzzing tắt, migration không import code app; backup trước khi upgrade |
+| Độ tự tin | Bắt buộc trước khi xem đáp án với mọi lượt ôn; 4 mức; đề kiểm tra chưa hỏi độ tự tin |
+| Chấm tự luận | AI chấm rubric theo đáp án tham chiếu + key points và chỉ **gợi ý** grade; người học xác nhận/sửa rồi mới cập nhật FSRS; LLM lỗi thì tự chấm |
 | Kiểm tra chéo | Derived từ `review_states` + `attempts`; lịch vẫn theo từng câu hỏi |
 | Giới hạn ngày | Server ước lượng giây/câu để lập kế hoạch; cấu hình theo user; ngày bận 5 phút; tạm dừng nạp mới khi tồn đọng |
-| Đề kiểm tra | Giữ đề; chỉ nhận `mcq`/`true_false` tự chấm; lưu độ tự tin từng câu |
+| Đề kiểm tra | Giữ đề; chỉ nhận `mcq`/`true_false` tự chấm |
 | Pipeline AI | Job nhận nhóm (format × mastery_level × level × count); LLM trả concept → nhiều câu; candidate lưu theo từng câu kèm concept nháp |
-| Báo cáo tuần | Số liệu + gợi ý theo luật; chưa dùng AI viết nhận xét |
-| Ngoài phạm vi | Voice/STT/TTS, trình bày mức 5, mock interview, English phase, YouTube, knowledge graph, marketplace, mobile native |
+| Nhập nhanh | Nút Paste & Generate: admin dán văn bản, chọn topic (nhớ topic gần nhất), job dùng preset mặc định |
+| Thứ tự triển khai | 6 bước ở mục 14, mỗi bước deploy riêng; bước 1–2 giữ bảng `items` |
+| Ngoài phạm vi | Voice/STT/TTS, trình bày mức 5, mock interview, English phase, YouTube, knowledge graph, marketplace, mobile native; báo cáo tuần và `learning_sessions`; độ tự tin trong đề; admin ghi đè kết quả của người học. Xem lại sau 2–4 tuần dùng thật |
 
 ## 3. Kiến trúc
 
@@ -88,11 +91,10 @@ flowchart LR
 | `topics` | Giữ nguyên |
 | `concepts` | Mới: `id`, `topic_id` FK `topics` ON DELETE CASCADE, `title` (≤200), `summary` (≤2000, default ''), `created_at`, `updated_at`; ràng buộc unique `(id, topic_id)` để làm đích cho composite FK. Chưa đặt unique trên title; UI cảnh báo trùng khi tạo/sửa |
 | `questions` | Rename từ `items`: thêm `concept_id`, `mastery_level`; giữ `topic_id` để filter/unique; bỏ `kind`, gộp `content.type` thành `format`; giữ `level` độ khó, `content`, `status`, `content_key`, `content_hash`, `embedding`, `source_id`, `created_at`, `updated_at` |
-| `review_states` | Rename `item_id` → `question_id`; bỏ `interval_days`, `ease`; lưu trường FSRS: `state` (1 Learning, 2 Review, 3 Relearning), `step` NULL, `stability` NULL, `difficulty` NULL, `due_at`, `last_review` NULL; giữ `reps`, `lapses` làm bộ đếm; `created_at` |
-| `attempts` | Rename từ `review_logs`: `id`, `user_id`, `question_id`, `context` (`study`/`wrong_queue`/`exam`), `answer` JSONB NULL, `confidence` smallint NULL, `correct` bool NULL, `score` real NULL, `grade` (`again`/`hard`/`good`/`easy`) NULL khi chờ tự chấm, `exam_attempt_id` NULL, `at` |
-| `ai_evaluations` | Mới: `id`, `attempt_id` FK CASCADE, `source` (`ai`/`human`), `model` NULL, `criteria` JSONB, `total_score` real, `feedback` text, `created_at`; bản mới nhất là kết quả hiện tại |
-| `exam_items`, `attempt_answers` | Rename `item_id` → `question_id`; `attempt_answers` thêm `confidence` smallint NULL (lưu tạm trước khi nộp) |
-| `learning_sessions` | Mới: `id`, `user_id`, `mode` (`normal`/`busy`), `started_at`, `ended_at` NULL, `planned_minutes`, `estimated_minutes` |
+| `review_states` | Bước 1 (vẫn `item_id`): bỏ `interval_days`, `ease`; thêm `state` smallint (1 Learning, 2 Review, 3 Relearning), `step` NULL, `stability` NULL, `difficulty` NULL, `last_review` NULL; giữ `due_at`, `reps` (đếm mọi lượt ôn), `lapses` (đếm số lần Again), `created_at`. Bước 3 rename `item_id` → `question_id` |
+| `attempts` | Rename từ `review_logs` ở bước 3 (`confidence` đã thêm ở bước 2): `id`, `user_id`, `question_id`, `context` (`study`/`wrong_queue`/`exam`), `answer` JSONB NULL, `confidence` smallint NULL, `correct` bool NULL, `score` real NULL, `grade` (`again`/`hard`/`good`/`easy`) NULL khi chờ người học xác nhận, `exam_attempt_id` NULL, `at` |
+| `ai_evaluations` | Mới: `id`, `attempt_id` FK CASCADE, `source` (`ai`/`human`), `model` NULL, `criteria` JSONB, `total_score` real, `suggested_grade` NULL, `feedback` text, `created_at`; bản mới nhất là kết quả hiện tại |
+| `exam_items`, `attempt_answers` | Rename `item_id` → `question_id` |
 | `generation_jobs` | Giữ bảng; `params` đổi sang nhóm sinh nội dung (mục 9) |
 | `generation_candidates` | Bỏ `kind`; thêm `format`, `mastery_level`, `concept_title`, `concept_summary`, `concept_key`, `question_id` NULL; giữ `level`, `content`, `content_key`, `content_hash`, `embedding`, `similar`, `similarity`, `similarity_source`, `blocking`, `status`, `created_at` |
 | `users` | Bỏ `daily_new_limit`; thêm `daily_minutes` default 15, `daily_new_concepts` default 5, `busy_minutes` default 5 |
@@ -132,14 +134,18 @@ Nội dung `mcq`/`true_false` cũ giữ nguyên dữ liệu JSON, chỉ đổi c
 ### 4.4. `review_states` với FSRS
 
 - Không tạo dòng cho câu hỏi mới; "mới" = không có `review_states`.
-- Wrapper tạo `fsrs.Card(card_id=question_id, state=Learning, step=0, due=now)` cho câu mới;
-  từ dòng DB dựng `Card` cho câu cũ. Gọi `Scheduler().review_card(card, rating, now)`;
-  `grade` string ánh xạ `again=1`, `hard=2`, `good=3`, `easy=4`.
+- Wrapper tạo `fsrs.Card(card_id=0, state=Learning, step=0, due=now)` cho câu mới (truyền
+  `card_id` để thư viện không `sleep` 1 ms); từ dòng DB dựng `Card` cho câu cũ, đổi mọi
+  datetime sang UTC (thư viện từ chối datetime khác UTC). `grade` string ánh xạ `again=1`,
+  `hard=2`, `good=3`, `easy=4`.
+- Scheduler cấu hình một chỗ trong `srs.py`: `desired_retention=0.9`, trọng số mặc định,
+  `learning_steps=()`, `relearning_steps=()`, fuzzing bật. Không có learning step nên mọi
+  lượt đều xếp lịch theo ngày (Again/Hard tối thiểu 1 ngày); hàng đợi ngày không phải chèn
+  lại câu trong cùng phiên. Câu sai vào **Câu sai** từ ngày hôm sau, không còn "sau 10 phút".
 - Lưu lại `state`, `step`, `stability`, `difficulty`, `due_at`, `last_review`; `reps += 1`
-  khi grade != `again`; `lapses += 1` khi `again`.
-- `schedule()` giữ là hàm thuần duy nhất quyết định lịch; router/job không tính TRỰC TIẾP.
-- Scheduler dùng mặc định thư viện (`desired_retention=0.9`, tham số mặc định, fuzzing bật)
-  trừ khi cấu hình env sau này; chưa tối ưu trọng số theo người dùng.
+  với mọi lượt; `lapses += 1` khi `again`.
+- `schedule()` giữ là hàm thuần duy nhất quyết định lịch; router/job không tính trực tiếp.
+- Chưa tối ưu trọng số theo người dùng.
 
 ### 4.5. `attempts` và `ai_evaluations`
 
@@ -148,21 +154,25 @@ Nội dung `mcq`/`true_false` cũ giữ nguyên dữ liệu JSON, chỉ đổi c
   `{grade: ...}` không cần).
 - `confidence` 1..4: 1 Không biết, 2 Đoán, 3 Khá chắc chắn, 4 Hoàn toàn chắc chắn. Bắt buộc
   với attempt mới; NULL cho dữ liệu migrate cũ.
-- `correct`: mcq/true_false server chấm; flashcard = `grade != 'again'`; tự luận = score ≥
-  ngưỡng qua (hoặc người dùng override); NULL khi đang chờ tự chấm.
-- `grade` NULL cho attempt tự luận đang chờ tự chấm; khi có grade thì cập nhật
-  `review_states` đúng một lần.
+- `correct`: mcq/true_false server chấm; flashcard và tự luận = `grade != 'again'`; NULL
+  khi tự luận đang chờ người học xác nhận.
+- `grade` NULL cho attempt tự luận cho đến khi người học xác nhận qua `/grade`; lúc đó
+  cập nhật `review_states` đúng một lần, gọi `/grade` lần nữa trả 409.
 - `ai_evaluations.criteria`: `[{"name": "accuracy|understanding|explanation|completeness|tradeoffs", "score": 0..10, "max": 10, "rationale": "..."}]`.
-  `total_score` 0..10 = trung bình các tiêu chí (làm tròn 1 chữ số).
-- Ghi đè kết quả (bởi người học hoặc admin): thêm bản `source='human'`, cập nhật
-  `attempts.score/correct/grade`; **không** hồi tố `review_states` đã áp dụng. Attempt cũ
-  không đổi khi sửa `reference_answer` của câu hỏi sau này.
+  `total_score` 0..10 = trung bình các tiêu chí (làm tròn 1 chữ số); `suggested_grade` theo
+  dải điểm ở mục 6.2.
+- Người học sửa điểm ngay lúc xác nhận (`/grade` kèm `score` tuỳ chọn): thêm bản
+  `source='human'`. Không có endpoint ghi đè sau khi đã xác nhận. Attempt cũ không đổi khi
+  sửa `reference_answer` của câu hỏi sau này.
 
 ## 5. Migration dữ liệu
 
-Một Alembic migration mới (sau `0008`, chạy trong `alembic upgrade head`):
+Một Alembic migration của bước 3 (sau migration FSRS của bước 1 và confidence của bước 2,
+chạy trong `alembic upgrade head`). Chạy backup (`deploy/backup`) trước khi upgrade vì
+downgrade không bảo toàn dữ liệu. Migration không import code app (`app.*`): logic cần
+dùng (fold, hash) chép vào file migration để code app đổi sau này không làm hỏng migration.
 
-1. Tạo `concepts`, `ai_evaluations`, `learning_sessions`; thêm cột mới vào `users`.
+1. Tạo `concepts`, `ai_evaluations`; thêm cột mới vào `users`.
 2. `ALTER TABLE items RENAME TO questions` (các FK từ exam/review/attempt cũ theo OID nên
    không đứt); thêm `concept_id`, `mastery_level`.
 3. Với mỗi item cũ: tạo một concept cùng topic (title lấy từ `front` / `prompt` /
@@ -172,10 +182,8 @@ Một Alembic migration mới (sau `0008`, chạy trong `alembic upgrade head`):
    `content` giữ nguyên; tính lại `content_key`/`content_hash` theo công thức mới.
 5. Rename `item_id` → `question_id` ở `review_states`, `review_logs`, `exam_items`,
    `attempt_answers`; rename `review_logs` → `attempts`; thêm cột mới.
-6. Thay `review_states` sang cột FSRS: đọc toàn bộ `attempts` cũ theo
-   `(user_id, question_id, at)` tăng dần, replay qua scheduler FSRS để dựng state; state
-   không có log thì ánh xạ xấp xỉ (stability từ `interval_days` cũ, difficulty từ `ease`
-   cũ, giữ `due_at`). Sau migration, xoá cột SM-2.
+6. `review_states` đã là FSRS từ bước 1 (replay `review_logs`, fuzzing tắt); bước 3 chỉ
+   rename cột.
 7. `generation_jobs`: dịch `params` cũ sang cấu trúc `groups` (flashcard → L1, vocab → L1,
    question → mcq L2; theo đúng level counts cũ); candidate cũ: format từ
    `content.type`, mastery 1/2, `concept_title` suy từ nội dung, `concept_key` = sha256
@@ -203,15 +211,14 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
    - **Mcq/true_false**: chọn option; `POST /api/study/attempts` với `answer`; server chấm,
      lưu attempt + cập nhật FSRS, trả đúng/sai + explanation.
    - **Short_answer/scenario**: nhập câu trả lời; `POST /api/study/attempts` với
-     `{text}`; server gọi LLM chấm rubric; nếu thành công lưu attempt + `ai_evaluations`
-     (`source='ai'`), cập nhật FSRS, trả điểm tiêu chí/tổng/nhận xét + reference answer +
-     key points. Nếu LLM lỗi/timeout/sai schema: tạo attempt chưa có grade, trả
-     `needs_self_grade=true` kèm đáp án tham chiếu/key points; UI hiện tự chấm 4 mức →
-     `POST /api/study/attempts/{id}/grade` chốt grade và cập nhật FSRS.
-4. Ghi đè kết quả: `POST /api/study/attempts/{id}/override` (người học cho attempt của
-   mình; admin cho bất kỳ) với `{score?, correct?, grade?}` → thêm `ai_evaluations`
-   `source='human'`, cập nhật attempt; không đổi `review_states`.
-5. Flashcard/không có đáp án cố định luôn do người dùng chấm; mcq/true_false luôn chấm ở
+     `{text}`; server tạo attempt chưa có grade rồi gọi LLM chấm rubric. Thành công: lưu
+     `ai_evaluations` (`source='ai'`), trả điểm tiêu chí/tổng/nhận xét + `suggested_grade`
+     + đáp án tham chiếu/key points. LLM lỗi/timeout/sai schema: trả
+     `evaluation=null` kèm đáp án tham chiếu/key points. Cả hai trường hợp đều
+     `needs_self_grade=true`; UI hiện 4 mức (chọn sẵn `suggested_grade` nếu có) →
+     `POST /api/study/attempts/{id}/grade` với `{grade, score?}` chốt grade và cập nhật
+     FSRS. Luồng tự chấm là luồng chính; AI chỉ thêm gợi ý.
+4. Flashcard/không có đáp án cố định luôn do người dùng chấm; mcq/true_false luôn chấm ở
    server (không tin grade từ client như hiện tại).
 
 ### 6.2. Chấm tự luận bằng AI
@@ -225,19 +232,19 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
   Mỗi tiêu chí 0..10 + `rationale`; `feedback` nêu các `key_points` còn thiếu.
 - Prompt dùng ngôn ngữ của câu hỏi/nguồn; chấm độc lập với câu trả lời mẫu, không bịa kiến
   thức ngoài `reference_answer`/`key_points`; nghiêm khắc (không khen xã giao).
-- Ngưỡng qua: `QUIZZ_OPEN_PASS_SCORE` (mặc định 6.0/10). `score >= ngưỡng` → `correct=true`,
-  grade `good`; dưới → `correct=false`, grade `again`.
-- Timeout `QUIZZ_GRADING_TIMEOUT_SECONDS` (mặc định 15s); độ dài câu trả lời 1..5000 ký tự;
-  câu hỏi rỗng/không có nội dung bị chặn 422.
+- `suggested_grade` theo dải `total_score`: < 4 → `again`; 4 ≤ score < 6 → `hard`;
+  6 ≤ score < 8.5 → `good`; ≥ 8.5 → `easy`. Dải là hằng số trong `grading.py` (có test).
+- `QUIZZ_GRADING_TIMEOUT_SECONDS` (mặc định 20s) là tổng thời gian cho cả lượt gọi đầu và
+  lượt retry; hết giờ thì trả `evaluation=null`. Độ dài câu trả lời 1..5000 ký tự; câu hỏi
+  rỗng/không có nội dung bị chặn 422.
 
 ### 6.3. Exam
 
 - Giữ đề cố định của admin; builder chỉ nhận `format in (mcq, true_false)` (kể cả câu cũ
   trong đề đã publish vẫn hiển thị).
-- Làm bài: mỗi câu người dùng chọn độ tự tin trước khi chọn đáp án; lưu
-  `attempt_answers.answer` + `confidence` (như lưu tạm hiện tại).
-- Nộp bài: chấm đồng bộ ở server; ghi `attempts` context `exam` cho từng câu (kèm
-  confidence, answer, correct, grade) và cập nhật `review_states` trong cùng transaction.
+- Làm bài và lưu tạm `attempt_answers.answer` như hiện tại; chưa hỏi độ tự tin.
+- Nộp bài: chấm đồng bộ ở server; ghi `attempts` context `exam` cho từng câu (answer,
+  correct, grade; `confidence` NULL) và cập nhật `review_states` trong cùng transaction.
   Kết quả cũ không đổi khi nội dung câu sửa sau này (giữ snapshot answer/explanation text).
 - Không đưa short_answer/scenario vào đề ở đợt này.
 
@@ -291,34 +298,33 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
   không nhân đôi hàng đợi. Streak chỉ là thông tin thống kê, không cảnh báo mất chuỗi.
 - "Kiến thức quan trọng" chưa có trường riêng; dùng blind spot/lapses/quá hạn làm proxy.
   Muốn admin đánh dấu thủ công thì thêm `concepts.priority` ở spec sau.
-- `POST /api/study/sessions` bắt đầu phiên (mode, planned_minutes = ngân sách,
-  estimated_minutes từ danh sách), `PATCH /api/study/sessions/{id}` kết thúc; dùng cho
-  báo cáo tuần.
 
-## 8. Blind Spots, dashboard kiến thức, báo cáo tuần
+## 8. Blind Spots và dashboard kiến thức
 
+- **Cửa sổ thời gian**: mọi số liệu ở mục này chỉ tính attempt trong 30 ngày gần nhất
+  (`INSIGHTS_WINDOW_DAYS = 30`, hằng số có test), để chủ đề đã cải thiện không bị gắn nhãn
+  cũ mãi.
 - **Blind spot**: attempt có `confidence >= 3` và `correct = false`. Danh sách nhóm theo
-  concept: số lần, lần gần nhất, topic, confidence trung bình, câu hỏi liên quan.
-- **Dashboard topic** (`GET /api/insights/knowledge`): với mỗi topic có attempt:
-  `accuracy` = tỷ lệ `correct=true` trong tổng attempt; `confidence_index` = trung bình
+  concept (bước 2 nhóm theo item, chưa có concept): số lần, lần gần nhất, topic,
+  confidence trung bình, câu hỏi liên quan.
+- **Dashboard topic** (`GET /api/insights/knowledge`): với mỗi topic có attempt trong cửa
+  sổ: `accuracy` = tỷ lệ `correct=true` trong số attempt có `confidence`; `confidence_index` = trung bình
   confidence quy đổi (1→0, 2→35, 3→70, 4→95); `assessment` theo luật:
   - accuracy ≥ 75% và confidence_index ≥ 70 → "Tương đối vững";
   - accuracy ≥ 75% và confidence_index < 70 → "Thiếu tự tin";
   - accuracy < 75% và confidence_index ≥ 70 → "Có dấu hiệu hiểu sai";
   - còn lại: "Cần củng cố" (có attempt) / "Đang học" (chưa có attempt).
-  Trả thêm danh sách concept với mastery hiện tại và trạng thái có blind spot.
-- **Báo cáo tuần** (`GET /api/insights/weekly`): cửa sổ 7 ngày theo `APP_TIMEZONE`:
-  số lượt ôn, số concept mới, tỷ lệ đúng, số blind spot phát hiện (attempt high-conf sai
-  trong tuần), số concept cải thiện (mastery cuối tuần > mastery tại đầu tuần, tính lại
-  từ attempts), số lần luyện trình bày = `null` (chưa có voice), tổng phút (tổng thời gian
-  các `learning_sessions` đã kết thúc; nếu không có session thì ước lượng từ attempts).
-  `recommendations`: tối đa 2 gợi ý theo luật, xếp hạng topic/concept theo blind spot +
-  accuracy thấp + tồn đọng đến hạn; câu chữ tiếng Việt, không gọi AI.
+  Trả thêm danh sách concept với mastery hiện tại và trạng thái có blind spot (từ bước 3).
+- Báo cáo tuần hoãn sang spec sau (xem mục 2, Ngoài phạm vi).
 
 ## 9. Pipeline AI và admin
 
 ### 9.1. Sinh nội dung
 
+- **Paste & Generate**: một ô dán văn bản + chọn topic (nhớ topic dùng gần nhất) trên
+  trang admin; một request tạo source `text` rồi tạo job với preset "bộ đầy đủ" dưới đây,
+  chuyển thẳng sang màn duyệt khi job xong. Dùng lại `POST /api/admin/sources/text` và
+  `POST /api/admin/jobs`, không thêm endpoint.
 - `JobParams`: `{groups: [{format, mastery_level, level, count}]}`; format thuộc 6 giá trị;
   mastery_level 1..4; level là độ khó; count 1..50; không trùng bộ ba
   `(format, mastery_level, level)`; tổng ≤ 50. Admin chọn source, topic và bảng nhóm;
@@ -378,6 +384,11 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
 - `/api/admin/concepts`: GET list (theo topic, kèm số câu), POST/PATCH/DELETE (DELETE 409
   nếu còn câu hỏi). UI `/admin/concepts` CRUD, cảnh báo trùng title (không chặn cứng),
   gán lại concept cho câu hỏi qua QuestionEditor hoặc bulk.
+- **Gộp concept**: `POST /api/admin/concepts/merge` `{target_id, source_ids[]}` (cùng
+  topic) chuyển mọi câu của source sang target rồi xoá source, trong một transaction. UI
+  chọn nhiều dòng ở `/admin/concepts` → "Gộp vào…". Cần vì dữ liệu cũ thành 1 concept = 1
+  câu: cho tới khi gộp, cross-check, mastery theo concept và giới hạn concept mới/ngày
+  không có tác dụng với dữ liệu cũ (concept mới/ngày tương đương câu mới/ngày).
 - Users admin: sửa `daily_minutes`, `daily_new_concepts`, `busy_minutes` (default 15/5/5);
   Overview thêm số concept/câu hỏi published.
 
@@ -385,21 +396,21 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
 
 | Nhóm | Endpoint |
 |---|---|
-| Admin concept | `GET/POST /api/admin/concepts`, `GET/PATCH/DELETE /api/admin/concepts/{id}` |
+| Admin concept | `GET/POST /api/admin/concepts`, `GET/PATCH/DELETE /api/admin/concepts/{id}`, `POST /api/admin/concepts/merge` |
 | Admin question | `GET/POST /api/admin/questions`, `GET/PATCH /api/admin/questions/{id}`, `POST .../publish`, `.../archive`, `POST /api/admin/questions/check-duplicate` (thay `/items`) |
 | Admin job | `POST /api/admin/jobs` (groups), `GET /api/admin/jobs`, `GET /{id}`, `GET /{id}/candidates`, `POST /{id}/commit` |
 | Admin khác | exams chỉ mcq/true_false; users limits; overview thêm counts |
-| Study | `GET /api/study/queue?mode=&topic_id=&level=&limit=`; `POST /api/study/sessions`; `PATCH /api/study/sessions/{id}`; `POST /api/study/questions/{id}/reveal`; `POST /api/study/attempts`; `POST /api/study/attempts/{id}/grade`; `POST /api/study/attempts/{id}/override` |
+| Study | `GET /api/study/queue?mode=&topic_id=&level=&limit=`; `POST /api/study/questions/{id}/reveal`; `POST /api/study/attempts`; `POST /api/study/attempts/{id}/grade` |
 | Study khác | `/api/review/wrong` giữ; `/api/stats` cập nhật `new_remaining` theo concept; `/api/review/answer` bị thay bởi `/api/study/attempts` |
-| Exam | `GET/POST/PATCH /api/exams...` cập nhật FK `question_id`, confidence trong attempt; nộp bài ghi attempts |
-| Insights | `GET /api/insights/knowledge`, `GET /api/insights/weekly` |
+| Exam | `GET/POST/PATCH /api/exams...` cập nhật FK `question_id`; nộp bài ghi attempts |
+| Insights | `GET /api/insights/knowledge` |
 
 - Mọi body ghi vẫn kiểm tra `Origin` như hiện tại; route admin vẫn yêu cầu role admin.
 - `/api/study/queue` không trả `answer`, `back`, `explanation`, `reference_answer`,
   `key_points`, `tradeoffs`. `POST /reveal` chỉ trả `back` cho flashcard published.
 - `AttemptOut`: `{id, question_id, confidence, answer, correct, grade, score,
-  explanation?, evaluation: {criteria, total_score, feedback, source}|null,
-  needs_self_grade, reference_answer?, key_points?, tradeoffs?}`.
+  explanation?, evaluation: {criteria, total_score, suggested_grade, feedback,
+  source}|null, needs_self_grade, reference_answer?, key_points?, tradeoffs?}`.
   `needs_self_grade=true` thì `grade=null`; `explanation` trả cho mcq/true_false sau khi
   chấm; `reference_answer`/`key_points`/`tradeoffs` trả cho câu mở sau khi chấm hoặc fallback.
 - OpenAPI xuất lại và commit `docs/architecture/openapi.json`; frontend sinh lại
@@ -407,8 +418,9 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
 
 ## 11. Frontend
 
-- Admin: nav đổi `Items` → **Câu hỏi**, thêm **Khái niệm** (`/admin/concepts`); trình duyệt
-  job thêm bảng nhóm; modal duyệt nhóm candidate theo concept; Users thêm limits.
+- Admin: nav đổi `Items` → **Câu hỏi**, thêm **Khái niệm** (`/admin/concepts`, có gộp);
+  ô **Paste & Generate**; trình duyệt job thêm bảng nhóm; modal duyệt nhóm candidate theo
+  concept; Users thêm limits.
   `QuestionEditor`/`QuestionTable` thay `ItemEditor`/`ItemTable`; giữ style Linear-like,
   DataTable, Dialog/Drawer/Toast/CommandPalette, a11y bàn phím.
 - User: giữ Today/Study/ReviewWrong/Exams/Vocab; bỏ route `/stats`, thay bằng `/insights`
@@ -417,22 +429,25 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
     `mode=busy`, thông báo trung tính khi `paused_new`), không cảnh báo mất streak.
   - Study: state machine mới — chọn độ tự tin trước; thẻ lật cho flashcard (reveal API);
     mcq/true_false chọn đáp án, hiện đúng/sai + giải thích; short_answer/scenario textarea
-    + hiển thị rubric theo tiêu chí, tổng điểm, nhận xét, đáp án tham chiếu; nút tự chấm 4
-    mức khi `needs_self_grade`; ghi đè kết quả sau khi xem; thanh tiến độ/tóm tắt phiên giữ
-    phong cách Studio, mobile-first, chạm ≥ 44px, dark mode, aria cho thẻ/đáp án.
-  - Exam: thêm chọn độ tự tin từng câu trước khi chọn đáp án; luồng nộp giữ nguyên.
-  - Insights (`/insights`): bảng topic (độ chính xác, độ tự tin, nhận định), danh sách
-    Blind Spots, báo cáo tuần + gợi ý; biểu đồ hoạt động hiện có chuyển vào đây.
+    + hiển thị rubric theo tiêu chí, tổng điểm, nhận xét, đáp án tham chiếu (nếu AI chạy
+    được); luôn có 4 nút xác nhận grade, chọn sẵn `suggested_grade`; thanh tiến độ/tóm tắt
+    phiên giữ phong cách Studio, mobile-first, chạm ≥ 44px, dark mode, aria cho thẻ/đáp án.
+  - Exam: luồng làm bài và nộp giữ nguyên.
+  - Insights (`/insights`): bảng topic (độ chính xác, độ tự tin, nhận định) trong 30 ngày,
+    danh sách Blind Spots; biểu đồ hoạt động hiện có chuyển vào đây.
 - Vocab giữ; PWA/offline giữ (chỉ cache app shell); theme/token hiện có dùng lại.
 
 ## 12. Cấu hình và thư viện
 
-- Backend thêm dependency `fsrs==6.3.4` (open-spaced-repetition; kiểm tra bản 6.3.4 dùng
-  được với Python 3.12; API `Scheduler().review_card(card, Rating, now)` —
+- Backend thêm dependency `fsrs==6.3.4` (open-spaced-repetition; `Requires-Python >=3.10`,
+  phụ thuộc duy nhất `typing-extensions`). API đã kiểm chứng trên wheel 6.3.4 ngày
+  2026-12-23: `Scheduler(parameters, desired_retention=0.9, learning_steps=(1m, 10m),
+  relearning_steps=(10m,), maximum_interval=36500, enable_fuzzing=True)`,
+  `review_card(card, rating, review_datetime) -> (Card, ReviewLog)` (datetime phải UTC),
   `Card(card_id, state, step, stability, difficulty, due, last_review)`, `State` 1/2/3,
-  `Rating` 1..4 — đã kiểm chứng từ source chính thức ngày 2026-12-23).
-- Settings mới: `QUIZZ_OPEN_PASS_SCORE=6.0`, `QUIZZ_GRADING_TIMEOUT_SECONDS=15`; giữ
-  `QUIZZ_LLM_*`, `QUIZZ_EMBEDDING_*`, `QUIZZ_DUP_*`.
+  `Rating` 1..4. Fuzzing chỉ áp cho khoảng ≥ 3 ngày.
+- Settings mới: `QUIZZ_GRADING_TIMEOUT_SECONDS=20`; giữ `QUIZZ_LLM_*`,
+  `QUIZZ_EMBEDDING_*`, `QUIZZ_DUP_*`.
 - Ước lượng giây/câu và ngưỡng cross-check N=2 là hằng số planner (có test); có thể đưa
   vào settings sau nếu cần.
 - Không đổi `QUIZZ_EMBEDDING_DIM` (1536).
@@ -446,16 +461,17 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
   - Planner/queue: ngân sách, estimate, thứ tự ưu tiên, giới hạn concept mới theo ngày,
     introduced_today, backlog pause, busy mode, interleaving, cross-check rule; test với
     DB seed hoặc hàm thuần.
-  - Grading: fake JsonLlm đúng/sai schema retry; fallback `needs_self_grade`; ngưỡng pass;
-    validation key points/format.
-  - API: attempt (mcq server chấm, flashcard, tự luận thành công/fallback, `/grade`,
-    `/override` không đổi review_states, confidence bắt buộc), queue/reveal không lộ đáp
-    án, session start/end, exam confidence + chấm, insights knowledge/weekly, blind spots,
-    concepts/questions CRUD + duplicate + commit tay, mixed job + concept grouping +
+  - Grading: fake JsonLlm đúng/sai schema retry; tổng timeout tính cả retry; dải
+    `suggested_grade`; validation key points/format.
+  - API: attempt (mcq server chấm, flashcard, tự luận AI thành công/lỗi đều chờ `/grade`,
+    `/grade` lần hai 409, confidence bắt buộc), queue/reveal không lộ đáp án, exam chấm +
+    ghi attempts, insights knowledge (cửa sổ 30 ngày), blind spots, concepts/questions CRUD
+    + merge + duplicate + commit tay, Paste & Generate, mixed job + concept grouping +
     commit idempotent, users limits.
-  - Migration: dữ liệu mẫu cũ (flashcard/question/vocab, review_states SM-2, review_logs
-    đủ grade/thời gian, generation job/candidate) → kiểm tra concept/question/attempts/
-    review_states FSRS sau upgrade; `test_migrations` cập nhật bảng `questions`.
+  - Migration: bước 1 replay `review_logs` SM-2 → FSRS xác định (fuzzing tắt); bước 3 dữ
+    liệu mẫu cũ (flashcard/question/vocab, review_logs đủ grade/thời gian, generation
+    job/candidate) → kiểm tra concept/question/attempts sau upgrade; `test_migrations`
+    cập nhật bảng `questions`.
 - Frontend (Vitest): validate form 6 format, map confidence/nhận định, format rubric,
   planner display, table/columns; Playwright cập nhật e2e admin (concept, câu tay, job
   mixed + duyệt) và user (confidence, tự luận API thật/fallback, ngày bận, insights, exam,
@@ -463,34 +479,48 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
 - Docs: spec này + cập nhật `architecture/srs.md`, `frontend.md`, `ai-pipeline.md`,
   `openapi.json`, hướng dẫn sử dụng/admin, mục lục docs trong cùng commit triển khai.
 
-## 14. Lát cắt triển khai (writing-plans sẽ chi tiết hoá)
+## 14. Lát cắt triển khai (writing-plans chi tiết hoá từng bước)
 
-1. **Nền tảng concept-centric**: migration bảng/mô hình, `content.py` 6 format, `srs.py`
-   FSRS, admin concepts/questions CRUD + form tay 6 format, study queue/chấm mcq/confidence/
-   FSRS/attempts (tự luận chưa AI: hiện đáp án tham chiếu + tự chấm), cập nhật e2e cơ bản
-   để dùng được ngay với dữ liệu cũ.
-2. **Chấm AI + giới hạn + insights**: `grading.py` + fallback/override, queue planner đầy
-   đủ (budget, busy, pause, cross-check, interleaving), `learning_sessions`, insights
-   knowledge/blind spots/weekly, UI Study/Insights/Today tương ứng.
-3. **Pipeline AI concept + hoàn thiện**: job groups + LLM concept schema + candidate
-   concept/duyệt/commit dedupe + legacy params chuyển đổi, exam confidence, Users limits/
-   Overview, e2e/docs/openapi và dọn code cũ (`items`, `review_logs` route/field).
+Mỗi bước có plan riêng, deploy riêng và để app dùng được ngay sau khi xong.
+
+```mermaid
+flowchart LR
+  A[1. SM-2 → FSRS<br/>giữ bảng items] --> B[2. Confidence + Blind Spots<br/>cột trên review_logs]
+  B --> C[3. concepts + short_answer/scenario<br/>tự chấm, rename items→questions]
+  C --> D[4. AI sinh theo concept<br/>+ Paste & Generate]
+  D --> E[5. AI chấm gợi ý grade]
+  E --> F[6. Planner ngân sách/busy/pause<br/>cross-check, interleaving, insights]
+```
+
+1. **FSRS**: `fsrs==6.3.4`, `srs.py` wrapper, migration cột FSRS + replay `review_logs`,
+   API `ReviewStateOut` đổi trường, câu sai quay lại sau 1 ngày, docs SRS.
+2. **Confidence + Blind Spots**: cột `confidence` trên `review_logs`, bắt buộc với lượt ôn
+   (study/wrong_queue), UI chọn độ tự tin, `/api/insights/knowledge` theo topic + danh sách
+   Blind Spots theo item, cửa sổ 30 ngày.
+3. **Concept-centric**: migration mục 5, `content.py` 6 format, admin concepts (CRUD +
+   gộp)/questions + form tay 6 format, study API mới (`/api/study/attempts`, reveal, `/grade`
+   tự chấm cho câu mở), exam chỉ mcq/true_false, dọn `items`/`review_logs`.
+4. **Pipeline AI concept**: job groups + LLM concept schema + candidate concept/duyệt/commit
+   dedupe + legacy params, Paste & Generate.
+5. **Chấm AI**: `grading.py`, `suggested_grade`, tổng timeout 20s, UI rubric.
+6. **Planner + insights đầy đủ**: ngân sách, busy, pause, cross-check, interleaving, users
+   limits, Today, insights theo concept.
 
 ## 15. Rủi ro và giả định
 
-- Chất lượng chấm tự luận phụ thuộc LLM gateway: giảm bằng rubric + reference + key
-  points, fallback tự chấm, ghi đè được; không tự động tin điểm AI cho quyết định quan
-  trọng ngoài lịch FSRS (có thể override grade).
-- FSRS library có thể đổi API giữa các bản; pin `6.3.4` và bọc trong `srs.py`; nếu gateway
-  không cần lịch tối ưu, weights mặc định chấp nhận được.
-- Replay attempts trong migration có thể lâu nếu dữ liệu lớn; trước mắt quy mô cá nhân
-  nhỏ, đo khi chạy migration; nếu chậm thì batch theo user.
-- Backfill mỗi item cũ thành một concept tạo nhiều concept mảnh; admin gom dần bằng
-  QuestionEditor/khái niệm; không tự động gom ngữ nghĩa.
+- Chất lượng chấm tự luận phụ thuộc LLM gateway (hiện có lúc lỗi "Connection error"):
+  AI chỉ gợi ý grade, người học luôn xác nhận trước khi FSRS cập nhật, nên AI chấm sai
+  không làm lệch lịch; luồng tự chấm phải dùng tốt khi không có AI.
+- FSRS library có thể đổi API giữa các bản; pin `6.3.4` và bọc trong `srs.py`; weights
+  mặc định chấp nhận được cho tới khi có đủ lịch sử để tối ưu.
+- Replay `review_logs` trong migration bước 1 có thể lâu nếu dữ liệu lớn; quy mô cá nhân
+  nhỏ, đo khi chạy; nếu chậm thì batch theo user. Replay tắt fuzzing nên chạy lại cho
+  cùng kết quả.
+- Backfill mỗi item cũ thành một concept tạo nhiều concept mảnh; admin gộp bằng
+  `/admin/concepts` (mục 9.3); không tự động gom ngữ nghĩa.
 - Client có thể gọi reveal trước khi chọn confidence (không thể ép tuyệt đối ở server);
   ghi nhận confidence trong attempt là điểm tin cậy; chấp nhận cho app cá nhân.
-- Giới hạn ngày ước lượng theo giây/câu, không phải đồng hồ thực; session lưu thời gian
-  thực nếu client kết thúc đúng.
+- Giới hạn ngày ước lượng theo giây/câu, không phải đồng hồ thực.
 - `daily_minutes/daily_new_concepts/busy_minutes` chỉ admin sửa ở đợt này; user tự cấu
   hình để sau.
 - Exam không gồm câu mở; nếu sau này cần sẽ phải thiết kế chấm bất đồng bộ.
@@ -503,6 +533,6 @@ concepts); ghi rõ trong migration. Không có bước backfill embedding mới 
 - Admin tạo concept + câu short_answer/scenario bằng form, publish; tạo job nhóm nhiều
   format, duyệt theo concept, commit tạo câu đúng concept và idempotent khi gọi lại.
 - Người học nhận kế hoạch ngày có ngân sách, chọn confidence bắt buộc, làm mcq được server
-  chấm, làm tự luận nhận rubric AI hoặc fallback tự chấm, thấy đáp án sau khi trả lời;
-  lịch FSRS cập nhật; blind spots/insights/weekly hiển thị đúng số liệu.
+  chấm, làm tự luận nhận rubric AI (nếu có) rồi xác nhận grade, thấy đáp án sau khi trả
+  lời; lịch FSRS cập nhật; blind spots/insights hiển thị đúng số liệu trong 30 ngày.
 - `make check`, `make test`, các e2e cập nhật xanh; OpenAPI/docs khớp code.
